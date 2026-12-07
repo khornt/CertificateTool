@@ -15,7 +15,34 @@ namespace CertTool;
 public sealed class MainWindow : Window
 {
     private readonly IServiceProvider _services;
-    private readonly ContentControl _content = new();
+
+    // Hosts every page. Vertical scrolling only; horizontal scrolling is
+    // disabled to constrain the page to the available window width.
+    private readonly ScrollViewer _scroller = new()
+    {
+        Background = Brushes.Transparent,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+    };
+
+    private static readonly FontFamily MonoFont =
+        new("Cascadia Mono, Consolas, Courier New, monospace");
+
+    private static readonly IBrush LabelBrush =
+        new SolidColorBrush(Color.Parse("#C8D2E0"));
+
+    private static readonly IBrush AccentBrush =
+        new SolidColorBrush(Color.Parse("#5EB8FF"));
+
+    private static readonly IBrush AccentRuleBrush =
+        new SolidColorBrush(Color.Parse("#405EB8FF"));
+
+    private static readonly IBrush WarningBrush =
+        new SolidColorBrush(Color.Parse("#F2B35B"));
+
+    // A "fill" page is sized to the visible height so star rows share
+    // the space; its MinHeight decides when scrolling kicks in instead.
+    private Control? _fillPage;
 
     public MainWindow(IServiceProvider services)
     {
@@ -23,7 +50,7 @@ public sealed class MainWindow : Window
 
         Title = "CertTool — Certificate Manager";
         Width = 780;
-        Height = 790;
+        Height = 820;
         MinWidth = 620;
         MinHeight = 600;
 
@@ -55,7 +82,7 @@ public sealed class MainWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 10,
-            Margin = new Thickness(14),
+            Margin = new Thickness(14, 14, 14, 6),
             Background = Brushes.Transparent
         };
 
@@ -74,31 +101,35 @@ public sealed class MainWindow : Window
         Grid.SetRow(tabs, 0);
         layout.Children.Add(tabs);
 
-        // Vertical scrolling only. Horizontal scrolling is disabled
-        // to constrain the page to the available window width.
-        var pageSurface = new Border
-        {
-            Background = Brushes.Transparent,
+        Grid.SetRow(_scroller, 1);
+        layout.Children.Add(_scroller);
 
-            Child = new ScrollViewer
-            {
-                Background = Brushes.Transparent,
-                Content = _content,
-
-                HorizontalScrollBarVisibility =
-                    ScrollBarVisibility.Disabled,
-
-                VerticalScrollBarVisibility =
-                    ScrollBarVisibility.Auto
-            }
-        };
-
-        Grid.SetRow(pageSurface, 1);
-        layout.Children.Add(pageSurface);
+        _scroller.SizeChanged += (_, _) => SyncFillHeight();
 
         Content = layout;
 
         ShowPem();
+    }
+
+    // fill = true: the page gets exactly the visible height (star rows
+    // stretch), but never less than its own MinHeight - below that the
+    // scroller takes over.
+    private void ShowPage(Control page, bool fill = false)
+    {
+        _fillPage = fill ? page : null;
+        _scroller.Content = page;
+        _scroller.Offset = default;
+        SyncFillHeight();
+    }
+
+    private void SyncFillHeight()
+    {
+        if (_fillPage is null || _scroller.Bounds.Height <= 0)
+            return;
+
+        var margin = _fillPage.Margin;
+        _fillPage.Height = Math.Max(0,
+            _scroller.Bounds.Height - margin.Top - margin.Bottom);
     }
 
     private static Button NavButton(string caption, Action action)
@@ -116,7 +147,7 @@ public sealed class MainWindow : Window
 
     private static StackPanel Panel() => new()
     {
-        Margin = new Thickness(24),
+        Margin = new Thickness(24, 12, 24, 24),
         Spacing = 12,
         Background = Brushes.Transparent,
 
@@ -177,24 +208,11 @@ public sealed class MainWindow : Window
         return box;
     }
 
-    private static void PasswordField(
-        StackPanel panel,
-        string label,
+    // Password box with a "Show" toggle to the right.
+    private static Grid PasswordInput(
         Func<string?> get,
         Action<string> set)
     {
-        panel.Children.Add(new TextBlock
-        {
-            Text = label
-        });
-
-        // Outer grid limits the entire password row to 75%.
-        var container = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("3*,1*")
-        };
-
-        // Inner grid contains the password and visibility toggle.
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
@@ -222,10 +240,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(eye, 1);
         row.Children.Add(eye);
 
-        Grid.SetColumn(row, 0);
-        container.Children.Add(row);
-
-        panel.Children.Add(container);
+        return row;
     }
 
     private void ShowAcme()
@@ -233,66 +248,64 @@ public sealed class MainWindow : Window
         var vm = _services
             .GetRequiredService<CreateCertificateViewModel>();
 
-        var panel = Panel();
+        // Two-column form; the ACME log takes the remaining height and
+        // the page scrolls only once the log hits its minimum height.
+        var page = new Grid
+        {
+            Margin = new Thickness(24, 12, 24, 20),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*"),
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 16,
+            RowSpacing = 12,
+            MinHeight = 380
+        };
 
-        panel.Children.Add(
-            Heading("Let's Encrypt certificate (Porkbun DNS-01)"));
+        void Place(Control control, int row, int column = 0, int span = 1)
+        {
+            Grid.SetRow(control, row);
+            Grid.SetColumn(control, column);
+            Grid.SetColumnSpan(control, span);
+            page.Children.Add(control);
+        }
 
-        Field(
-            panel,
-            "Fully qualified domain name",
-            BoundText(() => vm.FQDN, v => vm.FQDN = v));
+        Place(Heading("Let's Encrypt certificate (Porkbun DNS-01)"), 0, span: 2);
 
-        Field(
-            panel,
-            "Contact email",
-            BoundText(() => vm.Email, v => vm.Email = v));
+        Place(LabeledInput("Fully qualified domain name",
+            BoundText(() => vm.FQDN, v => vm.FQDN = v)), 1, 0);
+        Place(LabeledInput("Contact email",
+            BoundText(() => vm.Email, v => vm.Email = v)), 1, 1);
 
-        PasswordField(
-            panel,
-            "PFX password",
-            () => vm.PfxPassword,
-            v => vm.PfxPassword = v);
+        Place(LabeledInput("PFX password",
+            PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 2, 0);
+        Place(LabeledInput("Confirm PFX password",
+            PasswordInput(() => vm.ConfirmPfxPassword, v => vm.ConfirmPfxPassword = v)), 2, 1);
 
-        PasswordField(
-            panel,
-            "Confirm PFX password",
-            () => vm.ConfirmPfxPassword,
-            v => vm.ConfirmPfxPassword = v);
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 14,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+
+        actions.Children.Add(new Button
+        {
+            Content = "Create Certificate (Automatic)",
+            Command = vm.CreateCertificateCommand
+        });
 
         var mismatch = new TextBlock
         {
-            Text = "Both PFX passwords must match.",
+            Text = "⚠ Both PFX passwords must match.",
+            Foreground = WarningBrush,
+            VerticalAlignment = VerticalAlignment.Center,
             IsVisible = !vm.PasswordsMatch
         };
 
-        panel.Children.Add(mismatch);
+        actions.Children.Add(mismatch);
+        Place(actions, 3, span: 2);
 
-        var start = new Button
-        {
-            Content = "Create Certificate (Automatic)",
-            Command = vm.CreateCertificateCommand,
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
-
-        panel.Children.Add(start);
-
-        var progress = new TextBox
-        {
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Height = 285,
-            Text = vm.ChallengeText
-        };
-
-        ConfigureTextBoxScrolling(progress);
-
-        panel.Children.Add(
-            new TextBlock { Text = "ACME progress" });
-
-        panel.Children.Add(progress);
+        var progress = OutputBox(vm.ChallengeText, minHeight: 120);
+        Place(OutputSection("ACME progress", progress), 4, span: 2);
 
         vm.PropertyChanged += (_, e) =>
         {
@@ -303,7 +316,7 @@ public sealed class MainWindow : Window
                 mismatch.IsVisible = !vm.PasswordsMatch;
         };
 
-        _content.Content = panel;
+        ShowPage(page, fill: true);
     }
 
     private void ShowPem()
@@ -400,7 +413,7 @@ public sealed class MainWindow : Window
                 path.Text = vm.FileLabel;
         };
 
-        _content.Content = panel;
+        ShowPage(panel);
     }
 
     private void ShowSelfSigned()
@@ -408,51 +421,51 @@ public sealed class MainWindow : Window
         var vm = _services
             .GetRequiredService<SelfSignedCertViewModel>();
 
-        var panel = Panel();
+        // Two-column form grouped into Subject / Key / Passwords.
+        var page = new Grid
+        {
+            Margin = new Thickness(24, 12, 24, 20),
+            RowDefinitions = new RowDefinitions(
+                "Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 16,
+            RowSpacing = 10
+        };
 
-        panel.Children.Add(
-            Heading("Self-signed certificate"));
+        void Place(Control control, int row, int column = 0, int span = 1)
+        {
+            Grid.SetRow(control, row);
+            Grid.SetColumn(control, column);
+            Grid.SetColumnSpan(control, span);
+            page.Children.Add(control);
+        }
 
-        Field(
-            panel,
-            "Common name / hostname",
-            BoundText(() => vm.CommonName,
-                v => vm.CommonName = v));
+        Place(Heading("Self-signed certificate"), 0, span: 2);
 
-        Field(
-            panel,
-            "Organization",
-            BoundText(() => vm.Org,
-                v => vm.Org = v));
+        Place(SectionHeader("Subject"), 1, span: 2);
 
-        Field(
-            panel,
-            "Organizational unit",
-            BoundText(() => vm.OrgUnit,
-                v => vm.OrgUnit = v));
+        Place(LabeledInput("Common name / hostname",
+            BoundText(() => vm.CommonName, v => vm.CommonName = v)), 2, 0);
+        Place(LabeledInput("Country",
+            BoundText(() => vm.Country, v => vm.Country = v)), 2, 1);
 
-        Field(
-            panel,
-            "Locality",
-            BoundText(() => vm.Localilty,
-                v => vm.Localilty = v));
+        Place(LabeledInput("Organization",
+            BoundText(() => vm.Org, v => vm.Org = v)), 3, 0);
+        Place(LabeledInput("Organizational unit",
+            BoundText(() => vm.OrgUnit, v => vm.OrgUnit = v)), 3, 1);
 
-        Field(
-            panel,
-            "State",
-            BoundText(() => vm.State,
-                v => vm.State = v));
+        Place(LabeledInput("Locality",
+            BoundText(() => vm.Localilty, v => vm.Localilty = v)), 4, 0);
+        Place(LabeledInput("State",
+            BoundText(() => vm.State, v => vm.State = v)), 4, 1);
 
-        Field(
-            panel,
-            "Country",
-            BoundText(() => vm.Country,
-                v => vm.Country = v));
+        Place(SectionHeader("Key and signature"), 5, span: 2);
 
         var algo = new ComboBox
         {
             ItemsSource = vm.Algorithms,
-            SelectedItem = vm.SelectedAlgorithm
+            SelectedItem = vm.SelectedAlgorithm,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
         algo.SelectionChanged += (_, _) =>
@@ -464,15 +477,11 @@ public sealed class MainWindow : Window
             }
         };
 
-        panel.Children.Add(
-            new TextBlock { Text = "Key algorithm" });
-
-        panel.Children.Add(algo);
-
         var size = new ComboBox
         {
             ItemsSource = vm.KeySizes,
-            SelectedItem = vm.SelectedKeySize
+            SelectedItem = vm.SelectedKeySize,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
         size.SelectionChanged += (_, _) =>
@@ -487,71 +496,97 @@ public sealed class MainWindow : Window
                 size.SelectedItem = vm.SelectedKeySize;
         };
 
-        panel.Children.Add(
-            new TextBlock { Text = "Key size" });
-
-        panel.Children.Add(size);
-
         var hash = new ComboBox
         {
             ItemsSource = vm.SignatureHashes,
-            SelectedItem = vm.SelectedSignatureHash
+            SelectedItem = vm.SelectedSignatureHash,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
         hash.SelectionChanged += (_, _) =>
             vm.SelectedSignatureHash =
                 hash.SelectedItem?.ToString() ?? "SHA256";
 
-        panel.Children.Add(
-            new TextBlock { Text = "Signature hash" });
+        // Three equal columns spanning the full form width.
+        var keyRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+            ColumnSpacing = 16
+        };
 
-        panel.Children.Add(hash);
+        var algoBlock = LabeledInput("Key algorithm", algo);
+        var sizeBlock = LabeledInput("Key size", size);
+        var hashBlock = LabeledInput("Signature hash", hash);
+        Grid.SetColumn(algoBlock, 0);
+        Grid.SetColumn(sizeBlock, 1);
+        Grid.SetColumn(hashBlock, 2);
+        keyRow.Children.Add(algoBlock);
+        keyRow.Children.Add(sizeBlock);
+        keyRow.Children.Add(hashBlock);
+        Place(keyRow, 6, span: 2);
 
-        PasswordField(
-            panel,
-            "Root CA password",
-            () => vm.RootPwd,
-            v => vm.RootPwd = v);
+        Place(SectionHeader("Passwords"), 7, span: 2);
 
-        PasswordField(
-            panel,
-            "Certificate password",
-            () => vm.CertPwd,
-            v => vm.CertPwd = v);
+        Place(LabeledInput("Root CA password",
+            PasswordInput(() => vm.RootPwd, v => vm.RootPwd = v)), 8, 0);
+        Place(LabeledInput("Certificate password",
+            PasswordInput(() => vm.CertPwd, v => vm.CertPwd = v)), 8, 1);
 
-        panel.Children.Add(new Button
+        Place(new Button
         {
             Content = "Generate self-signed certificate",
             Command = vm.SelfSignedCertCommand,
-            HorizontalAlignment = HorizontalAlignment.Left
-        });
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 0)
+        }, 9, span: 2);
 
-        _content.Content = panel;
+        ShowPage(page);
     }
 
     private void ShowToken()
     {
         var vm = _services.GetRequiredService<TokenViewModel>();
-        var panel = Panel();
 
-        panel.Children.Add(Heading("OAuth token"));
+        // Fixed rows for the form; the two output areas share the
+        // remaining height (3:2) so the page never needs to scroll.
+        var page = new Grid
+        {
+            Margin = new Thickness(24, 12, 24, 20),
+            MinHeight = 520,
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,3*,2*"),
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 16,
+            RowSpacing = 10
+        };
 
-        Field(panel, "Token endpoint",
-            BoundText(() => vm.TokenEndpoint, value => vm.TokenEndpoint = value));
-        Field(panel, "Client ID",
-            BoundText(() => vm.ClientId, value => vm.ClientId = value));
-        Field(panel, "Certificate thumbprint",
-            BoundText(() => vm.CertificateThumbprint, value => vm.CertificateThumbprint = value));
-        Field(panel, "KID (JWT header, optional)",
-            BoundText(() => vm.Kid, value => vm.Kid = value));
+        void Place(Control control, int row, int column = 0, int span = 1)
+        {
+            Grid.SetRow(control, row);
+            Grid.SetColumn(control, column);
+            Grid.SetColumnSpan(control, span);
+            page.Children.Add(control);
+        }
 
-        Field(panel, "Expected audience (aud)",
-            BoundText(() => vm.ExpectedAudience, value => vm.ExpectedAudience = value));
+        Place(Heading("OAuth token"), 0, span: 2);
+
+        Place(LabeledInput("Token endpoint",
+            BoundText(() => vm.TokenEndpoint, value => vm.TokenEndpoint = value)), 1, span: 2);
+
+        Place(LabeledInput("Client ID",
+            BoundText(() => vm.ClientId, value => vm.ClientId = value)), 2, 0);
+        Place(LabeledInput("Expected audience (aud)",
+            BoundText(() => vm.ExpectedAudience, value => vm.ExpectedAudience = value)), 2, 1);
+
+        Place(LabeledInput("Certificate thumbprint",
+            BoundText(() => vm.CertificateThumbprint, value => vm.CertificateThumbprint = value)), 3, 0);
+        Place(LabeledInput("KID (JWT header, optional)",
+            BoundText(() => vm.Kid, value => vm.Kid = value)), 3, 1);
 
         var tokenActions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 10
+            Spacing = 10,
+            Margin = new Thickness(0, 4, 0, 0)
         };
         tokenActions.Children.Add(new Button
         {
@@ -563,35 +598,13 @@ public sealed class MainWindow : Window
             Content = "Validate locally",
             Command = vm.ValidateTokenCommand
         });
-        panel.Children.Add(tokenActions);
+        Place(tokenActions, 4, span: 2);
 
-        // Match the read-only output area on the PEM / JWK page.
-        var output = new TextBox
-        {
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Height = 300,
-            Text = vm.TokenJson
-        };
+        var output = OutputBox(vm.TokenJson, minHeight: 90);
+        Place(OutputSection("Token response (JSON)", output), 5, span: 2);
 
-        ConfigureTextBoxScrolling(output);
-        panel.Children.Add(new TextBlock { Text = "Token response (JSON)" });
-        panel.Children.Add(output);
-
-        var validation = new TextBox
-        {
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Height = 160,
-            Text = vm.ValidationResult
-        };
-        ConfigureTextBoxScrolling(validation);
-        panel.Children.Add(new TextBlock { Text = "Validation result" });
-        panel.Children.Add(validation);
+        var validation = OutputBox(vm.ValidationResult, minHeight: 60);
+        Place(OutputSection("Validation result", validation), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>
         {
@@ -601,7 +614,95 @@ public sealed class MainWindow : Window
                 validation.Text = vm.ValidationResult;
         };
 
-        _content.Content = panel;
+        ShowPage(page, fill: true);
+    }
+
+    // Small accent caption with a thin rule, used to group form rows.
+    private static Control SectionHeader(string text)
+    {
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 10,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+
+        var caption = new TextBlock
+        {
+            Text = text.ToUpperInvariant(),
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
+            LetterSpacing = 1.2,
+            Foreground = AccentBrush,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var rule = new Border
+        {
+            Height = 1,
+            Background = AccentRuleBrush,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        Grid.SetColumn(caption, 0);
+        Grid.SetColumn(rule, 1);
+        header.Children.Add(caption);
+        header.Children.Add(rule);
+        return header;
+    }
+
+    // Compact label-over-input block used by the grid-based pages.
+    private static StackPanel LabeledInput(string label, Control input)
+    {
+        var block = new StackPanel { Spacing = 4 };
+        block.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 12.5,
+            Foreground = LabelBrush
+        });
+        block.Children.Add(input);
+        return block;
+    }
+
+    // Label + output box where the box stretches to the row height.
+    private static Grid OutputSection(string label, TextBox box)
+    {
+        var section = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            RowSpacing = 4
+        };
+        var caption = new TextBlock
+        {
+            Text = label,
+            FontSize = 12.5,
+            Foreground = LabelBrush
+        };
+        Grid.SetRow(caption, 0);
+        Grid.SetRow(box, 1);
+        section.Children.Add(caption);
+        section.Children.Add(box);
+        return section;
+    }
+
+    private static TextBox OutputBox(string? text, double minHeight)
+    {
+        var box = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            MinHeight = minHeight,
+            FontFamily = MonoFont,
+            FontSize = 12,
+            Text = text ?? ""
+        };
+        ConfigureTextBoxScrolling(box);
+        return box;
     }
 
     // Attached ScrollViewer properties are supported by Avalonia TextBox.
