@@ -67,8 +67,10 @@ public sealed class MainWindow : Window
                 new Uri(
                     $"avares://{assemblyName}/Images/PemBackground.png"))),
             Stretch = Stretch.UniformToFill,
-            AlignmentX = AlignmentX.Center,
-            AlignmentY = AlignmentY.Center
+            // Anchor bottom-right so the chain-of-trust motif stays in
+            // view when the window is narrower than the 16:10 artwork.
+            AlignmentX = AlignmentX.Right,
+            AlignmentY = AlignmentY.Bottom
         };
 
         // One background behind both navigation and page content.
