@@ -57,7 +57,7 @@ public sealed class MainWindow : Window
         Background = new SolidColorBrush(Color.Parse("#1E1E1E"));
         Foreground = Brushes.White;
 
-        PlatformDialogs.Owner = this;
+        services.GetRequiredService<AvaloniaPlatformDialogs>().Owner = this;
 
         var assemblyName = typeof(MainWindow).Assembly.GetName().Name;
 

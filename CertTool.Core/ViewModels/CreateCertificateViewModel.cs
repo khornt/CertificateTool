@@ -14,6 +14,7 @@ public class CreateCertificateViewModel : ViewModelBase
     private readonly PorkbunDnsService _porkbun;
     private readonly DnsPropagationService _dns;
     private readonly CertificateExportService _export;
+    private readonly IPlatformDialogs _dialogs;
     private string _fqdn = "";
     private string _email = "";
     private string _challengeText = "";
@@ -22,8 +23,9 @@ public class CreateCertificateViewModel : ViewModelBase
     private string _confirmPfxPassword = "";
 
     public CreateCertificateViewModel(IAcmeService acmeService, PorkbunDnsService porkbun,
-        DnsPropagationService dns, CertificateExportService export)
+        DnsPropagationService dns, CertificateExportService export, IPlatformDialogs dialogs)
     {
+        _dialogs = dialogs;
         _acmeService = acmeService;
         _porkbun = porkbun;
         _dns = dns;
@@ -78,7 +80,7 @@ public class CreateCertificateViewModel : ViewModelBase
             }
 
             // Passphrase is distinct from the certificate's PFX export password.
-            var accountPassphrase = await PlatformDialogs.AskAcmePassphraseAsync();
+            var accountPassphrase = await _dialogs.AskAcmePassphraseAsync();
             if (accountPassphrase is null)
             {
                 Report("Certificate creation cancelled: ACME account passphrase not entered.");

@@ -5,17 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Microsoft.Extensions.DependencyInjection;
-using CertTool.Backend.LetsEncrypt.Entities;
-using CertTool.Backend.LetsEncrypt.IO;
-using CertTool.Backend.LetsEncrypt.WebClient;
-using CertTool.Backend.OAuthTest;
-using CertTool.Models;
-using CertTool.Models.Jwk;
 using CertTool.Services;
-using CertTool.Services.Acme;
-using CertTool.Services.Porkbun;
-using CertTool.Stores;
-using CertTool.ViewModels;
 
 namespace CertTool;
 public class App : Application
@@ -25,32 +15,10 @@ public class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<NavigationStore>();
-        services.AddSingleton<JwkCreator>();
-        services.AddSingleton<PubKeyHandler>();
-        services.AddSingleton<AppConfig>();
-        services.AddSingleton<NavigationService<PemConverterViewModel>>(sp => new(
-            sp.GetRequiredService<NavigationStore>(), () => sp.GetRequiredService<PemConverterViewModel>()));
-        services.AddSingleton<NavigationService<CreateCertificateViewModel>>(sp => new(
-            sp.GetRequiredService<NavigationStore>(), () => sp.GetRequiredService<CreateCertificateViewModel>()));
-        services.AddSingleton<NavigationService<SelfSignedCertViewModel>>(sp => new(
-            sp.GetRequiredService<NavigationStore>(), () => sp.GetRequiredService<SelfSignedCertViewModel>()));
-        services.AddSingleton<MainViewModel>();
-        services.AddTransient<CreateCertificateViewModel>();
-        services.AddTransient<PemConverterViewModel>();
-        services.AddTransient<SelfSignedCertViewModel>();
-        services.AddTransient<TokenViewModel>();
-        services.AddHttpClient<PorkbunDnsService>();
-        services.AddSingleton<DnsPropagationService>();
-        services.AddSingleton<AcmeAccountRepository>();
-        services.AddSingleton<IAcmeService, AcmeService>();
-        services.AddSingleton<TokenService>();
-        services.AddSingleton<TokenValidationService>();
-        services.AddSingleton(new AcmeClient(ApiEnvironment.LetsEncryptV2));
-        services.AddSingleton<LocalStorage>();
-        services.AddSingleton<CertificateExportService>();
-        
-                
+        services.AddCertToolCore();
+        services.AddSingleton<AvaloniaPlatformDialogs>();
+        services.AddSingleton<IPlatformDialogs>(sp => sp.GetRequiredService<AvaloniaPlatformDialogs>());
+
         ConfigureButtonStyles();
         ConfigureTextBoxStyles();
         

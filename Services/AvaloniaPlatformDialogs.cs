@@ -6,10 +6,10 @@ using Avalonia.Media;
 
 namespace CertTool.Services;
 
-public static class PlatformDialogs
+public sealed class AvaloniaPlatformDialogs : IPlatformDialogs
 {
-    public static Window? Owner { get; set; }
-    public static async Task<string?> SelectFolderAsync(string? previous = null)
+    public Window? Owner { get; set; }
+    public async Task<string?> SelectFolderAsync(string? previous = null)
     {
         var owner = Owner ?? throw new InvalidOperationException("Main window is not initialized.");
         IStorageFolder? start = null;
@@ -21,27 +21,27 @@ public static class PlatformDialogs
         });
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
-    public static async Task<string?> OpenFileAsync()
+    public async Task<string?> OpenFileAsync()
     {
         var owner = Owner ?? throw new InvalidOperationException("Main window is not initialized.");
         var results = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         { Title = "Open public key PEM", AllowMultiple = false });
         return results.Count == 0 ? null : results[0].TryGetLocalPath();
     }
-    public static async Task<string?> SaveFileAsync(string suggestedName)
+    public async Task<string?> SaveFileAsync(string suggestedName)
     {
         var owner = Owner ?? throw new InvalidOperationException("Main window is not initialized.");
         var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         { Title = "Save JWK", SuggestedFileName = suggestedName, DefaultExtension = "jwk" });
         return file?.TryGetLocalPath();
     }
-    public static async Task CopyAsync(string text)
+    public async Task CopyAsync(string text)
     {
         if (Owner?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
     }
-    public static async Task<bool> ConfirmAsync(string text) => await ShowDialogAsync(text, true);
-    public static void ShowMessage(string? text) => _ = ShowDialogAsync(text ?? "Unknown error", false);
-    private static async Task<bool> ShowDialogAsync(string text, bool confirm)
+    public async Task<bool> ConfirmAsync(string text) => await ShowDialogAsync(text, true);
+    public void ShowMessage(string? text) => _ = ShowDialogAsync(text ?? "Unknown error", false);
+    private async Task<bool> ShowDialogAsync(string text, bool confirm)
     {
         var owner = Owner ?? throw new InvalidOperationException("Main window is not initialized.");
         var dialog = new Window { Title = "CertTool", Width = 450, SizeToContent = SizeToContent.Height,
@@ -60,7 +60,7 @@ public static class PlatformDialogs
         { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, row } };
         return await dialog.ShowDialog<bool>(owner);
     }
-    public static async Task<string?> AskAcmePassphraseAsync()
+    public async Task<string?> AskAcmePassphraseAsync()
     {
         var owner = Owner ?? throw new InvalidOperationException("Main window is not initialized.");
         var dialog = new Window { Title = "Unlock / Protect ACME Account", Width = 440, SizeToContent = SizeToContent.Height,

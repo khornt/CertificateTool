@@ -21,6 +21,7 @@ namespace CertTool.ViewModels
         private readonly PubKeyHandler _pubKeyHandler;
 
         private readonly INavigationService _navigationService;
+        private readonly IPlatformDialogs _dialogs;
 
         public ICommand SelectFileCommand { get; private set; }
         public ICommand SelectCertificateCommand { get; private set; }
@@ -31,8 +32,10 @@ namespace CertTool.ViewModels
             JwkCreator jwkCreator,
             PubKeyHandler pubKeyHandler,
             NavigationService<CreateCertificateViewModel> navigationService,
-            AppConfig config)
+            AppConfig config,
+            IPlatformDialogs dialogs)
         {
+            _dialogs = dialogs;
             SelectFileCommand = new DelegateCommand(async () => await ExecuteSelectFileCommand());
             CreateJwkFileCommand = new DelegateCommand(async () => await ExecuteCreateJwkCommand());
             SelectCertificateCommand = new DelegateCommand(ExecuteSelectCertificateCommand);
@@ -100,7 +103,7 @@ namespace CertTool.ViewModels
 
             if (string.IsNullOrEmpty(key))
             {
-                PlatformDialogs.ShowMessage("Could not find Certificate: " + Kid);
+                _dialogs.ShowMessage("Could not find Certificate: " + Kid);
                 return;
             }
              
@@ -114,7 +117,7 @@ namespace CertTool.ViewModels
             else
             {
 
-                PlatformDialogs.ShowMessage(response.ErrorCode);
+                _dialogs.ShowMessage(response.ErrorCode);
             }
             return;
         }
@@ -128,15 +131,15 @@ namespace CertTool.ViewModels
 
             if (!string.IsNullOrEmpty(Jwk))
             {                 
-                var savePath = await PlatformDialogs.SaveFileAsync("certificate.jwk");
+                var savePath = await _dialogs.SaveFileAsync("certificate.jwk");
                 if (savePath != null && _jwkCreator.SaveToFile(Jwk, savePath))
                 {
-                    PlatformDialogs.ShowMessage("Result saved successfully!");
+                    _dialogs.ShowMessage("Result saved successfully!");
                 }
             }
             else
             {
-                PlatformDialogs.ShowMessage("Failed to save Jwk to file");
+                _dialogs.ShowMessage("Failed to save Jwk to file");
             }
             return;
         }
@@ -146,14 +149,14 @@ namespace CertTool.ViewModels
             if (string.IsNullOrEmpty(Kid))
             {
             
-                PlatformDialogs.ShowMessage("Enter Certificate Kid!");
+                _dialogs.ShowMessage("Enter Certificate Kid!");
 
                 return false;
             }
 
             if (string.IsNullOrEmpty(Algorithm))
             {
-                PlatformDialogs.ShowMessage("Select RSA Key!");
+                _dialogs.ShowMessage("Select RSA Key!");
 
                 return false;
             }
@@ -163,7 +166,7 @@ namespace CertTool.ViewModels
         private async Task ExecuteSelectFileCommand()
         {
             if (!PreValidateInput()) return;
-            var path = await PlatformDialogs.OpenFileAsync();
+            var path = await _dialogs.OpenFileAsync();
             if (path is null) return;
             SelectedFilePath = path;
             FileLabel = "Selected File: " + Path.GetFileName(path);
@@ -172,7 +175,7 @@ namespace CertTool.ViewModels
             if (response.Success && response.DigDirJwkString is not null)
                 Jwk = response.DigDirJwkString;
             else
-                PlatformDialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
+                _dialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
         }
 
         private void ExecuteTestCommand()

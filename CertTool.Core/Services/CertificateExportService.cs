@@ -23,12 +23,16 @@ public sealed class CertificateExportService
 
     private static readonly string[] Extensions = [".pfx", ".crt", ".crt.pem", ".key.pem"];
 
+    private readonly IPlatformDialogs _dialogs;
+
+    public CertificateExportService(IPlatformDialogs dialogs) => _dialogs = dialogs;
+
     public sealed record ExportTarget(string Directory, string Fqdn, IReadOnlyDictionary<string, FileSnapshot> Snapshots);
     public sealed record FileSnapshot(bool Exists, long Length, DateTime LastWriteUtc);
 
     public async Task<ExportTarget?> ChooseDestinationAsync(string fqdn)
     {
-        var directory = await PlatformDialogs.SelectFolderAsync(ReadLastDirectory());
+        var directory = await _dialogs.SelectFolderAsync(ReadLastDirectory());
         if (directory is null) return null;
         directory = Path.GetFullPath(directory);
         var paths = GetPaths(directory, fqdn);
@@ -49,7 +53,7 @@ public sealed class CertificateExportService
             var existing = paths.Where(File.Exists).ToArray();
             if (existing.Length != 0 && !await ConfirmOverwriteAsync(existing))
                 throw new OperationCanceledException("Certificate export cancelled because destination files changed.");
-            if (existing.Length == 0 && !await PlatformDialogs.ConfirmAsync("The certificate output folder changed while the certificate was issued. Continue saving?"))
+            if (existing.Length == 0 && !await _dialogs.ConfirmAsync("The certificate output folder changed while the certificate was issued. Continue saving?"))
                 throw new OperationCanceledException("Certificate export cancelled.");
         }
 
@@ -135,10 +139,10 @@ public sealed class CertificateExportService
             : new FileSnapshot(false, 0, DateTime.MinValue);
     }
 
-    private static Task<bool> ConfirmOverwriteAsync(string[] existing)
+    private Task<bool> ConfirmOverwriteAsync(string[] existing)
     {
         var names = string.Join(Environment.NewLine, existing.Select(Path.GetFileName));
-        return PlatformDialogs.ConfirmAsync("Replace the following existing certificate files after issuance?\n" + names);
+        return _dialogs.ConfirmAsync("Replace the following existing certificate files after issuance?\n" + names);
     }
 
     private static string? ReadLastDirectory()

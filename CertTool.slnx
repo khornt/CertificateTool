@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CertTool.csproj" />
+  <Project Path="CertTool.Core/CertTool.Core.csproj" />
+</Solution>

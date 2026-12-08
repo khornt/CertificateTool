@@ -11,6 +11,7 @@ public sealed class TokenViewModel : ViewModelBase
 {
     private readonly TokenService _tokenService;
     private readonly TokenValidationService _validationService;
+    private readonly IPlatformDialogs _dialogs;
     private string _accessToken = string.Empty;
     private string _expectedAudience = "my-apii";
     private string _validationResult = string.Empty;
@@ -73,8 +74,9 @@ public sealed class TokenViewModel : ViewModelBase
     public ICommand TokenCommand { get; }
     public ICommand ValidateTokenCommand { get; }
 
-    public TokenViewModel(TokenService tokenService, TokenValidationService validationService)
+    public TokenViewModel(TokenService tokenService, TokenValidationService validationService, IPlatformDialogs dialogs)
     {
+        _dialogs = dialogs;
         _tokenService = tokenService;
         _validationService = validationService;
         TokenCommand = new TaskDelegateCommand(ExecuteTokenCommand, () => true);
@@ -87,13 +89,13 @@ public sealed class TokenViewModel : ViewModelBase
         _accessToken = string.Empty;
         ValidationResult = string.Empty;
         var response = await _tokenService.GetToken(
-            TokenEndpoint.Trim(), ClientId.Trim(), CertificateThumbprint.Trim(), Kid.Trim());
+            TokenEndpoint.Trim(), ClientId.Trim(), CertificateThumbprint.Trim(), CertificateThumbprint.Trim());
         if (response is null) return;
 
         var json = JObject.Parse(response);
         _accessToken = json.Value<string>("access_token") ?? string.Empty;
         TokenJson = json.ToString(Formatting.Indented);
-        await PlatformDialogs.CopyAsync(TokenJson);
+        await _dialogs.CopyAsync(TokenJson);
     }
 
     private async Task ExecuteValidateTokenCommand()

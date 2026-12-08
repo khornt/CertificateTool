@@ -12,6 +12,7 @@ namespace CertTool.ViewModels
     {
         public ICommand SelfSignedCertCommand { get; private set; }
         private readonly INavigationService _navigationService;
+        private readonly IPlatformDialogs _dialogs;
         
         public Array Algorithms { get; } = Enum.GetValues(typeof(CertificateGenerator.KeyAlgorithm));
         public string[] SignatureHashes { get; } = ["SHA256", "SHA384", "SHA512"];
@@ -57,15 +58,16 @@ namespace CertTool.ViewModels
         private string _rootPwd = string.Empty;
         private string _certPwd = string.Empty;
         
-        public SelfSignedCertViewModel(NavigationService<SelfSignedCertViewModel> navigationService)
+        public SelfSignedCertViewModel(NavigationService<SelfSignedCertViewModel> navigationService, IPlatformDialogs dialogs)
         {
             _navigationService = navigationService;
+            _dialogs = dialogs;
             SelfSignedCertCommand = new TaskDelegateCommand(ExecuteCreateSertificateCommand, CanExecute);
         }
 
         private async Task ExecuteCreateSertificateCommand()
         {
-            var pfxFilePath = await PlatformDialogs.SelectFolderAsync();
+            var pfxFilePath = await _dialogs.SelectFolderAsync();
             if (pfxFilePath is null) return;
             var hostname = CommonName;
             var subject = $"CN={CommonName}, OU={OrgUnit}, O={Org}, " +
@@ -84,11 +86,11 @@ namespace CertTool.ViewModels
             }
             catch (IOException ex)
             {
-                PlatformDialogs.ShowMessage(ex.Message);
+                _dialogs.ShowMessage(ex.Message);
             }
             catch (Exception ex)
             {
-                PlatformDialogs.ShowMessage(ex.Message);
+                _dialogs.ShowMessage(ex.Message);
             }
         }
 
