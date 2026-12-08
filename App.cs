@@ -26,8 +26,14 @@ public class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow(_services);
-            desktop.Exit += (_, _) => _services.Dispose();
-        }
+            desktop.Exit += (_, e) =>
+            {
+                _services.Dispose();
+                // Terminate before Avalonia shuts down the dispatcher. On Linux a late DBus message
+                // (Tmds.DBus.Protocol) can otherwise hit the stopped dispatcher via Dispatcher.Send
+                // and crash the process with an unhandled TaskCanceledException.
+                Environment.Exit(e.ApplicationExitCode);
+            };        }
         base.OnFrameworkInitializationCompleted();
 
     }
