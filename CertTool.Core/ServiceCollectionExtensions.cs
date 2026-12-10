@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<SelfSignedCertViewModel>();
         services.AddTransient<TokenViewModel>();
         services.AddHttpClient<PorkbunDnsService>();
+        services.AddSingleton<PorkbunCredentialStore>();
         services.AddSingleton<DnsPropagationService>();
         services.AddSingleton<AcmeAccountRepository>();
         services.AddSingleton<IAcmeService, AcmeService>();

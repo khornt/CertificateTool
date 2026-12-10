@@ -1,13 +1,12 @@
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
-using CertTool.Models;
 
 namespace CertTool.Services.Porkbun;
 
 public sealed record CreatedDnsRecord(string Zone, string Id, string Name);
 
-public sealed class PorkbunDnsService(HttpClient http, AppConfig config)
+public sealed class PorkbunDnsService(HttpClient http)
 {
     private static readonly Uri BaseUri = new("https://api.porkbun.com/api/json/v3/");
 
@@ -34,23 +33,31 @@ public sealed class PorkbunDnsService(HttpClient http, AppConfig config)
         return (zone, name);
     }
     
-    private async Task<JsonDocument> SendAsync(string relativePath, object? payload = null, CancellationToken cancellationToken = default)
+    private async Task<JsonDocument> SendAsync(PorkbunCredentials credentials, string relativePath, object? payload = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(config.PorkbunApiKey) || string.IsNullOrWhiteSpace(config.PorkbunSecretApiKey))
-        {
-            throw new InvalidOperationException(
-                "Porkbun credentials are missing. Set PORKBUN_API_KEY and PORKBUN_SECRET_API_KEY environment variables.");
-        }
+        if (string.IsNullOrWhiteSpace(credentials.ApiKey) || string.IsNullOrWhiteSpace(credentials.SecretApiKey))
+            throw new InvalidOperationException("Porkbun API key and secret API key are required.");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUri, relativePath));
-        request.Headers.Add("X-API-Key", config.PorkbunApiKey);
-        request.Headers.Add("X-Secret-API-Key", config.PorkbunSecretApiKey);
+        request.Headers.Add("X-API-Key", credentials.ApiKey);
+        request.Headers.Add("X-Secret-API-Key", credentials.SecretApiKey);
         request.Content = JsonContent.Create(payload ?? new { });
         using var response = await http.SendAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Porkbun API returned HTTP {(int)response.StatusCode}.");
+        {
+            // Porkbun explains rejected keys in the body (for example "Invalid API key.").
+            string? reason = null;
+            try
+            {
+                using var error = JsonDocument.Parse(body);
+                if (error.RootElement.TryGetProperty("message", out var m)) reason = m.GetString();
+            }
+            catch (JsonException) { }
+            throw new InvalidOperationException(
+                $"Porkbun API returned HTTP {(int)response.StatusCode}" + (reason is null ? "." : $": {reason}"));
+        }
         var document = JsonDocument.Parse(body);
         if (!document.RootElement.TryGetProperty("status", out var status) || status.GetString() != "SUCCESS")
         {
@@ -61,10 +68,16 @@ public sealed class PorkbunDnsService(HttpClient http, AppConfig config)
         return document;
     }
 
-    public async Task<CreatedDnsRecord> CreateTxtAsync(string fullName, string value, CancellationToken ct = default)
+    /// <summary>Checks that the keys are accepted before any ACME order or DNS record is created.</summary>
+    public async Task PingAsync(PorkbunCredentials credentials, CancellationToken ct = default)
+    {
+        using var _ = await SendAsync(credentials, "ping", cancellationToken: ct);
+    }
+
+    public async Task<CreatedDnsRecord> CreateTxtAsync(PorkbunCredentials credentials, string fullName, string value, CancellationToken ct = default)
     {
         var (zone, relativeName) = ResolveName(fullName);
-        using var result = await SendAsync($"dns/create/{Uri.EscapeDataString(zone)}", new
+        using var result = await SendAsync(credentials, $"dns/create/{Uri.EscapeDataString(zone)}", new
         {
             name = relativeName, type = "TXT", content = value, ttl = "600"
         }, ct);
@@ -75,9 +88,9 @@ public sealed class PorkbunDnsService(HttpClient http, AppConfig config)
         return new CreatedDnsRecord(zone, recordId, fullName);
     }
 
-    public async Task DeleteAsync(CreatedDnsRecord record, CancellationToken ct = default)
+    public async Task DeleteAsync(PorkbunCredentials credentials, CreatedDnsRecord record, CancellationToken ct = default)
     {
         // Delete by exact returned ID only. Never remove unrelated TXT records.
-        using var _ = await SendAsync($"dns/delete/{Uri.EscapeDataString(record.Zone)}/{Uri.EscapeDataString(record.Id)}", cancellationToken: ct);
+        using var _ = await SendAsync(credentials, $"dns/delete/{Uri.EscapeDataString(record.Zone)}/{Uri.EscapeDataString(record.Id)}", cancellationToken: ct);
     }
 }
