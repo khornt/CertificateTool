@@ -49,6 +49,33 @@ namespace CertTool.ViewModels
             set { _selectedSignatureHash = value; OnPropertyChanged(); }
         }
 
+        private bool _selfSigned;
+        /// <summary>
+        /// True: the server certificate signs itself, no root CA is created. Requires RSA.
+        /// </summary>
+        public bool SelfSigned
+        {
+            get => _selfSigned;
+            set
+            {
+                if (_selfSigned == value) return;
+                _selfSigned = value;
+                if (value)
+                    SelectedAlgorithm = CertificateGenerator.KeyAlgorithm.Rsa;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _subjectAltNames = string.Empty;
+        /// <summary>
+        /// Comma separated DNS names and IP addresses for the SAN extension. The common name is always included.
+        /// </summary>
+        public string SubjectAltNames
+        {
+            get => _subjectAltNames;
+            set { _subjectAltNames = value; OnPropertyChanged(); }
+        }
+
         private string _commonName = string.Empty;
         private string _orgUnit = string.Empty;
         private string _org = string.Empty;
@@ -77,12 +104,15 @@ namespace CertTool.ViewModels
             var algorithm = SelectedAlgorithm;
             var keySize = SelectedKeySize;
             var hash = SelectedSignatureHash;
+            var selfSigned = SelfSigned;
+            var subjectAltNames = SubjectAltNames;
 
             try
             {
                 await Task.Run(() => CertificateGenerator.Generate(
                     pfxFilePath, hostname, subject, rootPassword, certPassword,
-                    algorithm: algorithm, keySize: keySize, signatureHash: hash));
+                    algorithm: algorithm, keySize: keySize, signatureHash: hash,
+                    selfSigned: selfSigned, subjectAlternativeNames: subjectAltNames));
             }
             catch (IOException ex)
             {

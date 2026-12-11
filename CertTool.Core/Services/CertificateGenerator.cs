@@ -49,10 +49,10 @@ public static class CertificateGenerator
 
     private const int Pbkdf2Iterations = 100_000;
 
-    private const string RootCaName = "LocusOHVTestRootCa";
+    private const string RootCaName = "LocusOHV-DMZ-TestRootCa";
 
     private const string RootCaSubject =
-        "CN=Locus OHV Test CA, OU=OHV, O=Locus Solutions AS, " +
+        "CN=Locus OHV DMZ Test CA, OU=OHV, O=Locus Solutions AS, " +
         "L=Sandefjord, S=Vestfold, C=NO";
 
     public static void Generate(
@@ -64,8 +64,18 @@ public static class CertificateGenerator
         int validDays = 2825,
         KeyAlgorithm algorithm = KeyAlgorithm.Rsa,
         int keySize = 2048,
-        string signatureHash = "SHA256")
+        string signatureHash = "SHA256",
+        bool selfSigned = false,
+        string? subjectAlternativeNames = null)
     {
+        // hostname is the CN and the file name prefix. The SAN list is always a superset of it.
+        var sanNames = ParseSubjectAlternativeNames(hostname, subjectAlternativeNames);
+
+        // selfSigned: the server certificate signs itself, no root CA is created and rootCaPassword is unused.
+        // RSA is required, since WCF TLS on .NET Framework does not reliably support ECDSA server certificates.
+        if (selfSigned && algorithm != KeyAlgorithm.Rsa)
+            throw new ArgumentException("Self-signed certificates must use RSA.", nameof(algorithm));
+
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(validDays);
         if (!Enum.IsDefined(algorithm))
             throw new ArgumentOutOfRangeException(nameof(algorithm));
@@ -83,7 +93,7 @@ public static class CertificateGenerator
         Directory.CreateDirectory(outputDirectory);
 
         // Check all expected filenames before doing any cryptographic work.
-        var filenames = GetOutputFileNames(hostname);
+        var filenames = GetOutputFileNames(hostname, selfSigned);
         var existing = filenames
             .Where(name => File.Exists(Path.Combine(outputDirectory, name)))
             .ToArray();
@@ -108,13 +118,14 @@ public static class CertificateGenerator
             var rootNotAfter = notBefore.AddDays(validDays);
             var serverNotAfter = rootNotAfter.AddMinutes(-1);
 
-            using var rootKey = CreateKey(algorithm, keySize);
-            using var rootCert = CreateRootCa(rootKey, hash, notBefore, rootNotAfter);
-            ExportRootCa(stagingDirectory, rootCert, rootKey, rootCaPassword);
+            using var rootKey = selfSigned ? null : CreateKey(algorithm, keySize);
+            using var rootCert = selfSigned ? null : CreateRootCa(rootKey!, hash, notBefore, rootNotAfter);
+            if (rootCert != null)
+                ExportRootCa(stagingDirectory, rootCert, rootKey!, rootCaPassword);
 
             using var serverKey = CreateKey(algorithm, keySize);
             using var serverCert = CreateServerCertificate(
-                hostname, subject, serverKey, rootCert, hash, notBefore, serverNotAfter);
+                sanNames, subject, serverKey, rootCert, hash, notBefore, serverNotAfter);
             ExportServerCertificate(
                 stagingDirectory, hostname, serverCert, serverKey, pfxPassword);
 
@@ -143,15 +154,20 @@ public static class CertificateGenerator
         }
     }
 
-    private static string[] GetOutputFileNames(string hostname) =>
-    [
-        $"{RootCaName}Sert.pem",
-        $"{RootCaName}.key",
-        $"{hostname}.pem",
-        $"{hostname}.public.pem",
-        $"{hostname}.key",
-        $"{hostname}.pfx"
-    ];
+    private static string[] GetOutputFileNames(string hostname, bool selfSigned)
+    {
+        string[] serverFiles =
+        [
+            $"{hostname}.pem",
+            $"{hostname}.public.pem",
+            $"{hostname}.key",
+            $"{hostname}.pfx"
+        ];
+
+        return selfSigned
+            ? serverFiles
+            : [$"{RootCaName}Sert.pem", $"{RootCaName}.key", .. serverFiles];
+    }
 
     private static X509Certificate2 CreateRootCa(
         AsymmetricAlgorithm rootKey,
@@ -179,26 +195,27 @@ public static class CertificateGenerator
     }
 
     private static X509Certificate2 CreateServerCertificate(
-        string hostname,
+        IReadOnlyList<string> sanNames,
         string subject,
         AsymmetricAlgorithm serverKey,
-        X509Certificate2 rootCert,
+        X509Certificate2? rootCert,
         HashAlgorithmName hash,
         DateTimeOffset notBefore,
         DateTimeOffset notAfter)
     {
-     
+
         var request = CreateRequest(subject, serverKey, hash);
 
-        AddServerExtensions(request, hostname);
+        AddServerExtensions(request, sanNames);
+
+        // No root CA: the certificate signs itself (self-signed).
+        // CreateSelfSigned already returns the certificate with its private key attached.
+        if (rootCert == null)
+            return request.CreateSelfSigned(notBefore, notAfter);
 
         var serialNumber = CreateSerialNumber();
 
-        using var signedCert = request.Create(
-            rootCert,
-            notBefore,
-            notAfter,
-            serialNumber);
+        using var signedCert = request.Create(rootCert, notBefore, notAfter, serialNumber);
 
         return serverKey switch
         {
@@ -208,9 +225,30 @@ public static class CertificateGenerator
         };
     }
 
+    /// <summary>
+    /// Splits a comma separated list into distinct names (case-insensitive), with the host name first.
+    /// </summary>
+    private static List<string> ParseSubjectAlternativeNames(string hostname, string? list)
+    {
+        var names = new List<string>();
+        var candidates = new[] { hostname }
+            .Concat((list ?? string.Empty).Split(
+                [',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        foreach (var name in candidates)
+        {
+            var trimmed = name.Trim();
+            if (trimmed.Length > 0 &&
+                !names.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+                names.Add(trimmed);
+        }
+
+        return names;
+    }
+
     private static void AddServerExtensions(
         CertificateRequest request,
-        string hostname)
+        IReadOnlyList<string> sanNames)
     {
         // This is not a CA certificate
         request.CertificateExtensions.Add(
@@ -237,7 +275,14 @@ public static class CertificateGenerator
 
         // Subject Alternative Name
         var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName(hostname);
+        foreach (var name in sanNames)
+        {
+            // IP addresses go in as IP entries, everything else as DNS names
+            if (System.Net.IPAddress.TryParse(name, out var ip))
+                san.AddIpAddress(ip);
+            else
+                san.AddDnsName(name);
+        }
 
         request.CertificateExtensions.Add(san.Build());
 
@@ -319,25 +364,24 @@ public static class CertificateGenerator
         string outputDirectory,
         string hostname,
         X509Certificate2 serverCert,
-        X509Certificate2 rootCert,
+        X509Certificate2? rootCert,
         string password)
     {
-        using var publicRootCert = X509Certificate2.CreateFromPem(
-            rootCert.ExportCertificatePem());
-
-        
-        
         if (OperatingSystem.IsWindows())
         {
-            rootCert.FriendlyName = "Locus OHV Test CA";
+            if (rootCert != null)
+                rootCert.FriendlyName = "Locus OHV Test CA";
             serverCert.FriendlyName = hostname;
         }
-        
-        var certificates = new X509Certificate2Collection
-        {
-            serverCert,
-            publicRootCert
-        };
+
+        var certificates = new X509Certificate2Collection { serverCert };
+
+        // Public part of the root only, never its private key
+        using var publicRootCert = rootCert == null
+            ? null
+            : X509Certificate2.CreateFromPem(rootCert.ExportCertificatePem());
+        if (publicRootCert != null)
+            certificates.Add(publicRootCert);
 
         var pfx = certificates.Export(
             X509ContentType.Pkcs12,

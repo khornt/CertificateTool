@@ -428,7 +428,7 @@ public sealed class MainWindow : Window
         {
             Margin = new Thickness(24, 12, 24, 20),
             RowDefinitions = new RowDefinitions(
-                "Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"),
+                "Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"),
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             ColumnSpacing = 16,
             RowSpacing = 10
@@ -461,7 +461,10 @@ public sealed class MainWindow : Window
         Place(LabeledInput("State",
             BoundText(() => vm.State, v => vm.State = v)), 4, 1);
 
-        Place(SectionHeader("Key and signature"), 5, span: 2);
+        Place(LabeledInput("Subject alternative names (comma separated DNS names / IPs, common name is always included)",
+            BoundText(() => vm.SubjectAltNames, v => vm.SubjectAltNames = v)), 5, span: 2);
+
+        Place(SectionHeader("Key and signature"), 6, span: 2);
 
         var algo = new ComboBox
         {
@@ -525,22 +528,51 @@ public sealed class MainWindow : Window
         keyRow.Children.Add(algoBlock);
         keyRow.Children.Add(sizeBlock);
         keyRow.Children.Add(hashBlock);
-        Place(keyRow, 6, span: 2);
+        Place(keyRow, 7, span: 2);
 
-        Place(SectionHeader("Passwords"), 7, span: 2);
+        var selfSigned = new CheckBox
+        {
+            Content = "Self-signed server certificate (no root CA, RSA only)",
+            IsChecked = vm.SelfSigned
+        };
 
-        Place(LabeledInput("Root CA password",
-            PasswordInput(() => vm.RootPwd, v => vm.RootPwd = v)), 8, 0);
+        var rootPassword = LabeledInput("Root CA password",
+            PasswordInput(() => vm.RootPwd, v => vm.RootPwd = v));
+
+        void ApplySelfSigned()
+        {
+            // No root CA is created, so its password is unused and ECDSA is not supported
+            algo.IsEnabled = !vm.SelfSigned;
+            rootPassword.IsEnabled = !vm.SelfSigned;
+        }
+
+        selfSigned.IsCheckedChanged += (_, _) =>
+            vm.SelfSigned = selfSigned.IsChecked == true;
+
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(vm.SelfSigned))
+                ApplySelfSigned();
+            else if (e.PropertyName == nameof(vm.SelectedAlgorithm))
+                algo.SelectedItem = vm.SelectedAlgorithm;
+        };
+        ApplySelfSigned();
+
+        Place(selfSigned, 8, span: 2);
+
+        Place(SectionHeader("Passwords"), 9, span: 2);
+
+        Place(rootPassword, 10, 0);
         Place(LabeledInput("Certificate password",
-            PasswordInput(() => vm.CertPwd, v => vm.CertPwd = v)), 8, 1);
+            PasswordInput(() => vm.CertPwd, v => vm.CertPwd = v)), 10, 1);
 
         Place(new Button
         {
-            Content = "Generate self-signed certificate",
+            Content = "Generate certificate",
             Command = vm.SelfSignedCertCommand,
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 8, 0, 0)
-        }, 9, span: 2);
+        }, 11, span: 2);
 
         ShowPage(page);
     }
