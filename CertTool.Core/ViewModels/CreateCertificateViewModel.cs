@@ -15,6 +15,10 @@ public class CreateCertificateViewModel : ViewModelBase
     private readonly DnsPropagationService _dns;
     private readonly CertificateExportService _export;
     private readonly IPlatformDialogs _dialogs;
+    private readonly PorkbunCredentialStore _porkbunKeys;
+    private string _porkbunApiKey = "";
+    private string _porkbunSecretApiKey = "";
+    private bool _rememberPorkbunKeys = true;
     private string _fqdn = "";
     private string _email = "";
     private string _challengeText = "";
@@ -23,9 +27,11 @@ public class CreateCertificateViewModel : ViewModelBase
     private string _confirmPfxPassword = "";
 
     public CreateCertificateViewModel(IAcmeService acmeService, PorkbunDnsService porkbun,
-        DnsPropagationService dns, CertificateExportService export, IPlatformDialogs dialogs)
+        DnsPropagationService dns, CertificateExportService export, IPlatformDialogs dialogs,
+        PorkbunCredentialStore porkbunKeys)
     {
         _dialogs = dialogs;
+        _porkbunKeys = porkbunKeys;
         _acmeService = acmeService;
         _porkbun = porkbun;
         _dns = dns;
@@ -33,6 +39,52 @@ public class CreateCertificateViewModel : ViewModelBase
         CreateCertificateCommand = new TaskDelegateCommand(ExecuteCreateCertificate, () => State == 0 && PasswordsMatch)
             .ObservesProperty(() => State)
             .ObservesProperty(() => PasswordsMatch);
+        ForgetPorkbunKeysCommand = new TaskDelegateCommand(ExecuteForgetPorkbunKeys, () => State == 0 && HasSavedPorkbunKeys)
+            .ObservesProperty(() => State)
+            .ObservesProperty(() => HasSavedPorkbunKeys);
+    }
+
+    // Porkbun keys typed in the UI. Kept in memory; written to disk only encrypted, when RememberPorkbunKeys is on.
+    public string PorkbunApiKey
+    {
+        get => _porkbunApiKey;
+        set { _porkbunApiKey = value ?? ""; OnPropertyChanged(); }
+    }
+
+    public string PorkbunSecretApiKey
+    {
+        get => _porkbunSecretApiKey;
+        set { _porkbunSecretApiKey = value ?? ""; OnPropertyChanged(); }
+    }
+
+    public bool RememberPorkbunKeys
+    {
+        get => _rememberPorkbunKeys;
+        set { _rememberPorkbunKeys = value; OnPropertyChanged(); }
+    }
+
+    public bool HasSavedPorkbunKeys => _porkbunKeys.Exists;
+
+    public ICommand ForgetPorkbunKeysCommand { get; }
+
+    private bool HasTypedPorkbunKeys =>
+        !string.IsNullOrWhiteSpace(PorkbunApiKey) && !string.IsNullOrWhiteSpace(PorkbunSecretApiKey);
+
+    private async Task ExecuteForgetPorkbunKeys()
+    {
+        if (!await _dialogs.ConfirmAsync("Delete the Porkbun keys saved on this computer?")) return;
+        _porkbunKeys.Delete();
+        OnPropertyChanged(nameof(HasSavedPorkbunKeys));
+        Report("Saved Porkbun keys deleted from this computer.");
+    }
+
+    // Typed keys win over saved ones. Saved keys are unlocked with the ACME passphrase.
+    private async Task<PorkbunCredentials> ResolvePorkbunKeysAsync(string passphrase)
+    {
+        if (HasTypedPorkbunKeys)
+            return new PorkbunCredentials(PorkbunApiKey.Trim(), PorkbunSecretApiKey.Trim());
+        Report("Unlocking saved Porkbun keys...");
+        return await _porkbunKeys.LoadAsync(passphrase);
     }
 
     // Transient UI inputs only: never serialized or written to application settings.
@@ -64,12 +116,17 @@ public class CreateCertificateViewModel : ViewModelBase
         State = 1;
         ChallengeText = "";
         var records = new List<CreatedDnsRecord>();
+        PorkbunCredentials? porkbunKeys = null;
         try
         {
             var fqdn = FQDN.Trim().TrimEnd('.').ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(Email)) throw new ArgumentException("Enter an ACME contact email.");
             if (!PasswordsMatch) throw new InvalidOperationException("Enter matching, non-empty PFX passwords.");
             var exportPassword = PfxPassword;
+            if (!string.IsNullOrWhiteSpace(PorkbunApiKey) != !string.IsNullOrWhiteSpace(PorkbunSecretApiKey))
+                throw new InvalidOperationException("Enter both the Porkbun API key and the secret API key.");
+            if (!HasTypedPorkbunKeys && !HasSavedPorkbunKeys)
+                throw new InvalidOperationException("Enter your Porkbun API key and secret API key.");
 
             // Ask before any ACME order or DNS record is created.
             var destination = await _export.ChooseDestinationAsync(fqdn);
@@ -87,13 +144,23 @@ public class CreateCertificateViewModel : ViewModelBase
                 return;
             }
 
+            porkbunKeys = await ResolvePorkbunKeysAsync(accountPassphrase);
+            Report("Checking Porkbun API keys...");
+            await _porkbun.PingAsync(porkbunKeys);
+            if (HasTypedPorkbunKeys && RememberPorkbunKeys)
+            {
+                await _porkbunKeys.SaveAsync(porkbunKeys, accountPassphrase);
+                OnPropertyChanged(nameof(HasSavedPorkbunKeys));
+                Report("Porkbun keys saved on this computer, encrypted with your ACME passphrase.");
+            }
+
             Report("Creating Let's Encrypt ACME order...");
             var store = await _acmeService.CreateChallengeAsync(fqdn, Email.Trim(), accountPassphrase);
             if (store.Challenges.Count == 0) throw new InvalidOperationException("No DNS-01 challenges returned.");
             foreach (var challenge in store.Challenges)
             {
                 Report($"Creating Porkbun TXT record: {challenge.DnsKey}");
-                var record = await _porkbun.CreateTxtAsync(challenge.DnsKey, challenge.VerificationValue);
+                var record = await _porkbun.CreateTxtAsync(porkbunKeys, challenge.DnsKey, challenge.VerificationValue);
                 records.Add(record);
             }
             foreach (var challenge in store.Challenges)
@@ -119,7 +186,7 @@ public class CreateCertificateViewModel : ViewModelBase
             // Cleanup failure is reported, never hidden. Limit deletion to IDs created during this run.
             foreach (var record in records)
             {
-                try { await _porkbun.DeleteAsync(record); Report($"Deleted temporary DNS record {record.Id}."); }
+                try { await _porkbun.DeleteAsync(porkbunKeys!, record); Report($"Deleted temporary DNS record {record.Id}."); }
                 catch (Exception ex) { Report($"WARNING: Remove temporary Porkbun TXT record ID {record.Id} manually: {ex.Message}"); }
             }
             State = 0;

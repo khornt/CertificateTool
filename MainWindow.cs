@@ -255,11 +255,11 @@ public sealed class MainWindow : Window
         var page = new Grid
         {
             Margin = new Thickness(24, 12, 24, 20),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,*"),
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             ColumnSpacing = 16,
             RowSpacing = 12,
-            MinHeight = 380
+            MinHeight = 480
         };
 
         void Place(Control control, int row, int column = 0, int span = 1)
@@ -277,10 +277,46 @@ public sealed class MainWindow : Window
         Place(LabeledInput("Contact email",
             BoundText(() => vm.Email, v => vm.Email = v)), 1, 1);
 
+        Place(LabeledInput("Porkbun API key",
+            PasswordInput(() => vm.PorkbunApiKey, v => vm.PorkbunApiKey = v)), 2, 0);
+        Place(LabeledInput("Porkbun secret API key",
+            PasswordInput(() => vm.PorkbunSecretApiKey, v => vm.PorkbunSecretApiKey = v)), 2, 1);
+
+        var keyOptions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 14
+        };
+
+        var remember = new CheckBox
+        {
+            Content = "Remember keys on this computer (encrypted with your ACME passphrase)",
+            IsChecked = vm.RememberPorkbunKeys,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        remember.IsCheckedChanged += (_, _) => vm.RememberPorkbunKeys = remember.IsChecked == true;
+        keyOptions.Children.Add(remember);
+
+        var savedKeys = new TextBlock
+        {
+            Text = "Saved keys found: leave the fields empty to use them.",
+            Foreground = LabelBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsVisible = vm.HasSavedPorkbunKeys
+        };
+        keyOptions.Children.Add(savedKeys);
+
+        keyOptions.Children.Add(new Button
+        {
+            Content = "Forget saved keys",
+            Command = vm.ForgetPorkbunKeysCommand
+        });
+        Place(keyOptions, 3, span: 2);
+
         Place(LabeledInput("PFX password",
-            PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 2, 0);
+            PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 4, 0);
         Place(LabeledInput("Confirm PFX password",
-            PasswordInput(() => vm.ConfirmPfxPassword, v => vm.ConfirmPfxPassword = v)), 2, 1);
+            PasswordInput(() => vm.ConfirmPfxPassword, v => vm.ConfirmPfxPassword = v)), 4, 1);
 
         var actions = new StackPanel
         {
@@ -304,10 +340,10 @@ public sealed class MainWindow : Window
         };
 
         actions.Children.Add(mismatch);
-        Place(actions, 3, span: 2);
+        Place(actions, 5, span: 2);
 
         var progress = OutputBox(vm.ChallengeText, minHeight: 120);
-        Place(OutputSection("ACME progress", progress), 4, span: 2);
+        Place(OutputSection("ACME progress", progress), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>
         {
@@ -316,6 +352,9 @@ public sealed class MainWindow : Window
 
             if (e.PropertyName == nameof(vm.PasswordsMatch))
                 mismatch.IsVisible = !vm.PasswordsMatch;
+
+            if (e.PropertyName == nameof(vm.HasSavedPorkbunKeys))
+                savedKeys.IsVisible = vm.HasSavedPorkbunKeys;
         };
 
         ShowPage(page, fill: true);
