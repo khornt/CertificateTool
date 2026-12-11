@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1600" viewBox="0 0 2560 1600">
+<defs>
+  <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0B1220"/>
+    <stop offset="0.55" stop-color="#0C1424"/>
+    <stop offset="1" stop-color="#08101C"/>
+  </linearGradient>
+  <radialGradient id="glowA" cx="0.78" cy="0.12" r="0.55">
+    <stop offset="0" stop-color="#5EB8FF" stop-opacity="0.13"/>
+    <stop offset="1" stop-color="#5EB8FF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glowB" cx="0.18" cy="0.95" r="0.6">
+    <stop offset="0" stop-color="#5B6CFF" stop-opacity="0.08"/>
+    <stop offset="1" stop-color="#5B6CFF" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+    <circle cx="14" cy="14" r="1.1" fill="#9FB4D6" fill-opacity="0.10"/>
+  </pattern>
+  <radialGradient id="dotFade" cx="0.7" cy="0.45" r="0.75">
+    <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0.15"/>
+  </radialGradient>
+  <mask id="dotMask"><rect width="2560" height="1600" fill="url(#dotFade)"/></mask>
+  <linearGradient id="textFade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.6"/>
+    <stop offset="0.12" stop-color="#fff" stop-opacity="1"/>
+    <stop offset="0.8" stop-color="#fff" stop-opacity="1"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="textMask"><rect width="2560" height="1600" fill="url(#textFade)"/></mask>
+  <linearGradient id="vignette" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#000" stop-opacity="0.25"/>
+    <stop offset="0.3" stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0.3"/>
+  </linearGradient>
+</defs>
+<rect width="2560" height="1600" fill="url(#base)"/>
+<rect width="2560" height="1600" fill="url(#glowA)"/>
+<rect width="2560" height="1600" fill="url(#glowB)"/>
+<rect width="2560" height="1600" fill="url(#dots)" mask="url(#dotMask)"/>
+<g mask="url(#textMask)" font-family="Cascadia Mono, Consolas, monospace" font-size="19" fill="#8FB8E8" fill-opacity="0.075">
+<text x="1880" y="140">-----BEGIN CERTIFICATE-----</text>
+<text x="1880" y="170">D8zwohdxUEAsHEW4s8cg6Us4588L8nfdT4hjzrwZ</text>
+<text x="1880" y="200">p/+mDKHmalzpQzoOEOg56I9wLdJsKu4UMFNNUFB7</text>
+<text x="1880" y="230">LD23M7/0W5XAQR02RpAnm2pAEfJDsOx7Uxu1AdCf</text>
+<text x="1880" y="260">0x+iXRccG0hxP2LL2OxIpI5eEjnQIvSXCkXATdAD</text>
+<text x="1880" y="290">KuNoXJ90mNt+WcwKpl14PzozB6Me1Uj55gprg2xM</text>
+<text x="1880" y="320">zQFqr+jZPevcLTRdQSpfce7AtseaXrvzYDpvMrRT</text>
+<text x="1880" y="350">7LytChxNoGgISu0K6PdX3/TdvLuTMpyz0GfcEa9O</text>
+<text x="1880" y="380">ioH+S8t60bZDI0RLvHN8qGwm6+ecviD9zDbK/M9j</text>
+<text x="1880" y="410">s/LCfxtTrQkySbrGN9ahvIjGsb9StrvMvBy4dLFa</text>
+<text x="1880" y="440">T04dcH4innDf8CUn8tygbtBpFBRJw7IW1+vGP0i5</text>
+<text x="1880" y="470">C4PMcwhuwumd2xoj41wdWn9P6xZZeWo5TD6efbr7</text>
+<text x="1880" y="500">vPoVXdPQKwcaWc/crInfoo8DN3COn2mAA3tzEjS6</text>
+<text x="1880" y="530">9dnoGR8mr4wF7uKpfbsTebe9GIQEx7HbP+oxJl7p</text>
+<text x="1880" y="560">9txaQ2tu2OCo+NwGBaO2+n0e7v8fOgVv+QMLPX7E</text>
+<text x="1880" y="590">7JSHO7T+NCNY60Zf5nEcT04Vp+GoMx6RVfxrg6Ob</text>
+<text x="1880" y="620">kMUZe0oq/zmVh7pHYSMgHtnpo53SVJAhd8SMRFH/</text>
+<text x="1880" y="650">97N3O6AF/ctHu71UVcB5bPdotQagqNUMl/pw/brd</text>
+<text x="1880" y="680">xngNdXLJ4lyeqftXjBkqn8gwgYwwl1tvc2+GcFFw</text>
+<text x="1880" y="710">sJyCLxNnt9Me6Jy+a5bm8GduPHHnfQ0iKYukRpvi</text>
+<text x="1880" y="740">YtVP82E33tqDQ1oaxPfFIQdsl4XHeSajJ1l12NJN</text>
+<text x="1880" y="770">bYg64URIJ7QWnh8HQrkthisVHvImeilmm4I+abuc</text>
+<text x="1880" y="800">71Iy3tBgZLQaU3V2zvwZWQzV1ivDmtqKHcaRhkSV</text>
+<text x="1880" y="830">LLdS/XbSMBxou8CiiHo+cVHaJKAM7AH1v1Pc5yaJ</text>
+<text x="1880" y="860">ttINiVXCEvMlHIbi+SWfJDw+Kwy9iiCKQyUicTrf</text>
+<text x="1880" y="890">w74wAjPL7/ek65Rig5V9roZXLGZjx0tR2kOWttkO</text>
+<text x="1880" y="920">2VBXs2jCwnNlPw4AQcDunDBhlA0QBVv1/TLXnZVw</text>
+<text x="1880" y="950">3pz+YMPpvefAsS/MI5Ya7zabFvsgkIIxtInUb7iG</text>
+<text x="1880" y="980">Vth4f719mVqtnKitUY8UGzW3LnLy9iLbMokWKjkR</text>
+<text x="1880" y="1010">FzhGhDdoT32yeSMqCAJkuQ4+7ij6l4FWnK4iNyya</text>
+<text x="1880" y="1040">Iu7cqnqfEnO4q9sVlqDnTvFKLquAhTgjWXOTV9pe</text>
+<text x="1880" y="1070">/IN98J/ZsHLAnHEft8JedM6y7Fc83o0fdq9C7AfS</text>
+<text x="1880" y="1100">N4pIfJZ2HDU9OrnKVG0aWEtMGrcYLTNbj4ukmGRf</text>
+<text x="1880" y="1130">OaddQoj8bfJUi3pAeEqRegidm3QbVYqe224BKiCr</text>
+<text x="1880" y="1160">mO2v7vzGHEv/xqKUritSyjcouk/swlpMoL4TulMa</text>
+<text x="1880" y="1190">fW22RfFOkcETuSQgjJQiFhUkxH0IyZprD9QLVXro</text>
+<text x="1880" y="1220">fC8FqbmeBmOoXzVJvqx4uUzVKUSSiSmRJqgzx8yo</text>
+<text x="1880" y="1250">tTiFCfQjtZet1qKqLRYkr42IqkfI+8/2NB3/vSBq</text>
+<text x="1880" y="1280">QuLTH2CqXAAWvcyeo3PP2rKxA6BeTj4nf9y1RdjF</text>
+<text x="1880" y="1310">/JvD64D2Fkq1ujHzmh3txRZ06VuBsNtfPtQElwoB</text>
+<text x="1880" y="1340">jmNJlGfIZ0U0ZFe9g8AGh7RLRCRyXS3E9w+5K+vq</text>
+<text x="1880" y="1370">xHb/oQW9ryQzio3OL8lrDTXUuulV2BKIEJRbHskD</text>
+<text x="1880" y="1400">VvoYRd+cBmFLpSIVsEQOxK3/jBBTs+Cszk5n8s3d</text>
+<text x="1880" y="1430">0ivuWXd/MRy1wizeeO73dR+n29Yxdupphum0kT9a</text>
+<text x="1880" y="1460">9sj+UWvmBsWWpb51vcAsdIPGCfw9</text>
+<text x="1880" y="1490">-----END CERTIFICATE-----</text></g>
+<g>
+<circle cx="1560" cy="960" r="130" fill="none" stroke="#5EB8FF" stroke-opacity="0.05900000000000001" stroke-width="1" stroke-dasharray="2 10"/>
+<circle cx="1560" cy="960" r="200" fill="none" stroke="#5EB8FF" stroke-opacity="0.04800000000000001" stroke-width="1" />
+<circle cx="1560" cy="960" r="270" fill="none" stroke="#5EB8FF" stroke-opacity="0.037000000000000005" stroke-width="1" stroke-dasharray="2 10"/>
+<circle cx="1560" cy="960" r="340" fill="none" stroke="#5EB8FF" stroke-opacity="0.02600000000000001" stroke-width="1" />
+<circle cx="1560" cy="960" r="410" fill="none" stroke="#5EB8FF" stroke-opacity="0.015000000000000013" stroke-width="1" stroke-dasharray="2 10"/>
+<path d="M1560 992 C1560 1055 1560 1055 1560 1118" fill="none" stroke="#5EB8FF" stroke-opacity="0.25" stroke-width="1.4"/>
+  <circle cx="1560" cy="1118" r="3" fill="#5EB8FF" fill-opacity="0.4"/>
+<path d="M1560 1182 C1560 1247 1340 1247 1340 1312" fill="none" stroke="#5EB8FF" stroke-opacity="0.2" stroke-width="1.4"/>
+  <circle cx="1340" cy="1312" r="3" fill="#5EB8FF" fill-opacity="0.32000000000000006"/>
+<path d="M1560 1182 C1560 1247 1560 1247 1560 1312" fill="none" stroke="#5EB8FF" stroke-opacity="0.2" stroke-width="1.4"/>
+  <circle cx="1560" cy="1312" r="3" fill="#5EB8FF" fill-opacity="0.32000000000000006"/>
+<path d="M1560 1182 C1560 1247 1780 1247 1780 1312" fill="none" stroke="#5EB8FF" stroke-opacity="0.2" stroke-width="1.4"/>
+  <circle cx="1780" cy="1312" r="3" fill="#5EB8FF" fill-opacity="0.32000000000000006"/>
+
+  <g transform="translate(1450,928)">
+    <rect width="220" height="64" rx="14" fill="#5EB8FF" fill-opacity="0.033" stroke="#5EB8FF" stroke-opacity="0.30250000000000005" stroke-width="1.6"/>
+    <circle cx="30" cy="32" r="11" fill="none" stroke="#5EB8FF" stroke-opacity="0.385" stroke-width="1.6"/>
+    <circle cx="30" cy="32" r="3.5" fill="#5EB8FF" fill-opacity="0.44000000000000006"/>
+    <rect x="56" y="20" width="57.2" height="5" rx="2.5" fill="#5EB8FF" fill-opacity="0.24750000000000003"/>
+    <rect x="56" y="35" width="37.400000000000006" height="5" rx="2.5" fill="#9FB4D6" fill-opacity="0.165"/>
+    <text x="202" y="37" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="#5EB8FF" fill-opacity="0.30250000000000005">ROOT CA</text>
+  </g>
+
+  <g transform="translate(1435,1118)">
+    <rect width="250" height="64" rx="14" fill="#5EB8FF" fill-opacity="0.027" stroke="#5EB8FF" stroke-opacity="0.24750000000000003" stroke-width="1.6"/>
+    <circle cx="30" cy="32" r="11" fill="none" stroke="#5EB8FF" stroke-opacity="0.315" stroke-width="1.6"/>
+    <circle cx="30" cy="32" r="3.5" fill="#5EB8FF" fill-opacity="0.36000000000000004"/>
+    <rect x="56" y="20" width="65" height="5" rx="2.5" fill="#5EB8FF" fill-opacity="0.2025"/>
+    <rect x="56" y="35" width="42.5" height="5" rx="2.5" fill="#9FB4D6" fill-opacity="0.135"/>
+    <text x="232" y="37" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="#5EB8FF" fill-opacity="0.24750000000000003">INTERMEDIATE</text>
+  </g>
+
+  <g transform="translate(1250,1312)">
+    <rect width="180" height="56" rx="14" fill="#5EB8FF" fill-opacity="0.020999999999999998" stroke="#5EB8FF" stroke-opacity="0.1925" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="11" fill="none" stroke="#5EB8FF" stroke-opacity="0.24499999999999997" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="3.5" fill="#5EB8FF" fill-opacity="0.27999999999999997"/>
+    <rect x="56" y="16" width="46.800000000000004" height="5" rx="2.5" fill="#5EB8FF" fill-opacity="0.1575"/>
+    <rect x="56" y="31" width="30.6" height="5" rx="2.5" fill="#9FB4D6" fill-opacity="0.105"/>
+    <text x="162" y="33" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="#5EB8FF" fill-opacity="0.1925">LEAF</text>
+  </g>
+
+  <g transform="translate(1470,1312)">
+    <rect width="180" height="56" rx="14" fill="#5EB8FF" fill-opacity="0.020999999999999998" stroke="#5EB8FF" stroke-opacity="0.1925" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="11" fill="none" stroke="#5EB8FF" stroke-opacity="0.24499999999999997" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="3.5" fill="#5EB8FF" fill-opacity="0.27999999999999997"/>
+    <rect x="56" y="16" width="46.800000000000004" height="5" rx="2.5" fill="#5EB8FF" fill-opacity="0.1575"/>
+    <rect x="56" y="31" width="30.6" height="5" rx="2.5" fill="#9FB4D6" fill-opacity="0.105"/>
+    <text x="162" y="33" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="#5EB8FF" fill-opacity="0.1925">LEAF</text>
+  </g>
+
+  <g transform="translate(1690,1312)">
+    <rect width="180" height="56" rx="14" fill="#5EB8FF" fill-opacity="0.020999999999999998" stroke="#5EB8FF" stroke-opacity="0.1925" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="11" fill="none" stroke="#5EB8FF" stroke-opacity="0.24499999999999997" stroke-width="1.6"/>
+    <circle cx="30" cy="28" r="3.5" fill="#5EB8FF" fill-opacity="0.27999999999999997"/>
+    <rect x="56" y="16" width="46.800000000000004" height="5" rx="2.5" fill="#5EB8FF" fill-opacity="0.1575"/>
+    <rect x="56" y="31" width="30.6" height="5" rx="2.5" fill="#9FB4D6" fill-opacity="0.105"/>
+    <text x="162" y="33" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="#5EB8FF" fill-opacity="0.1925">LEAF</text>
+  </g>
+</g>
+<rect width="2560" height="1600" fill="url(#vignette)"/></svg>
