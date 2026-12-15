@@ -76,6 +76,19 @@ namespace CertTool.ViewModels
             set { _subjectAltNames = value; OnPropertyChanged(); }
         }
 
+        /// <summary>Largest validity accepted from the UI (about 100 years).</summary>
+        private const int MaxValidDays = 36500;
+
+        private string _validDays = "2825";
+        /// <summary>
+        /// Validity in days, as typed. Used for both the root CA and the server certificate.
+        /// </summary>
+        public string ValidDays
+        {
+            get => _validDays;
+            set { _validDays = value; OnPropertyChanged(); }
+        }
+
         private string _commonName = string.Empty;
         private string _orgUnit = string.Empty;
         private string _org = string.Empty;
@@ -94,6 +107,13 @@ namespace CertTool.ViewModels
 
         private async Task ExecuteCreateSertificateCommand()
         {
+            if (!int.TryParse(ValidDays.Trim(), out var validDays) ||
+                validDays < 1 || validDays > MaxValidDays)
+            {
+                _dialogs.ShowMessage($"Valid days must be a whole number from 1 to {MaxValidDays}.");
+                return;
+            }
+
             var pfxFilePath = await _dialogs.SelectFolderAsync();
             if (pfxFilePath is null) return;
             var hostname = CommonName;
@@ -111,7 +131,7 @@ namespace CertTool.ViewModels
             {
                 await Task.Run(() => CertificateGenerator.Generate(
                     pfxFilePath, hostname, subject, rootPassword, certPassword,
-                    algorithm: algorithm, keySize: keySize, signatureHash: hash,
+                    validDays: validDays, algorithm: algorithm, keySize: keySize, signatureHash: hash,
                     selfSigned: selfSigned, subjectAlternativeNames: subjectAltNames));
             }
             catch (IOException ex)

@@ -16,9 +16,8 @@ public class CreateCertificateViewModel : ViewModelBase
     private readonly CertificateExportService _export;
     private readonly IPlatformDialogs _dialogs;
     private readonly PorkbunCredentialStore _porkbunKeys;
-    private string _porkbunApiKey = "";
-    private string _porkbunSecretApiKey = "";
-    private bool _rememberPorkbunKeys = true;
+    // Keys from the "Enter new keys" pop-up, kept in memory for this page only.
+    private PorkbunKeyEntry? _newKeys;
     private string _fqdn = "";
     private string _email = "";
     private string _challengeText = "";
@@ -42,49 +41,64 @@ public class CreateCertificateViewModel : ViewModelBase
         ForgetPorkbunKeysCommand = new TaskDelegateCommand(ExecuteForgetPorkbunKeys, () => State == 0 && HasSavedPorkbunKeys)
             .ObservesProperty(() => State)
             .ObservesProperty(() => HasSavedPorkbunKeys);
+        EnterPorkbunKeysCommand = new TaskDelegateCommand(ExecuteEnterPorkbunKeys, () => State == 0)
+            .ObservesProperty(() => State);
     }
 
-    // Porkbun keys typed in the UI. Kept in memory; written to disk only encrypted, when RememberPorkbunKeys is on.
-    public string PorkbunApiKey
+    // Rough shape check (name@domain.tld) so the status line only looks up real-looking addresses.
+    private bool HasEmail
     {
-        get => _porkbunApiKey;
-        set { _porkbunApiKey = value ?? ""; OnPropertyChanged(); }
+        get
+        {
+            var email = Email.Trim();
+            var at = email.IndexOf('@');
+            return at > 0 && at == email.LastIndexOf('@') && email.IndexOf('.', at) > at + 1 &&
+                   !email.EndsWith('.') && !email.Any(char.IsWhiteSpace) &&
+                   System.Net.Mail.MailAddress.TryCreate(email, out _);
+        }
     }
 
-    public string PorkbunSecretApiKey
-    {
-        get => _porkbunSecretApiKey;
-        set { _porkbunSecretApiKey = value ?? ""; OnPropertyChanged(); }
-    }
-
-    public bool RememberPorkbunKeys
-    {
-        get => _rememberPorkbunKeys;
-        set { _rememberPorkbunKeys = value; OnPropertyChanged(); }
-    }
-
+    /// <summary>True when Porkbun keys are saved on this computer. Independent of the contact email.</summary>
     public bool HasSavedPorkbunKeys => _porkbunKeys.Exists;
 
-    public ICommand ForgetPorkbunKeysCommand { get; }
+    /// <summary>One line telling the user which Porkbun keys will be used.</summary>
+    public string PorkbunKeyStatus
+    {
+        get
+        {
+            if (_newKeys is not null)
+                return _newKeys.Remember
+                    ? "New keys entered. They will be saved on this computer once Porkbun accepts them."
+                    : "New keys entered for this session only (not saved).";
+            return HasSavedPorkbunKeys
+                ? "\u2713 Saved Porkbun keys found on this computer. They unlock with your ACME passphrase."
+                : "No Porkbun keys saved on this computer. You will be asked for them when you create the certificate.";
+        }
+    }
 
-    private bool HasTypedPorkbunKeys =>
-        !string.IsNullOrWhiteSpace(PorkbunApiKey) && !string.IsNullOrWhiteSpace(PorkbunSecretApiKey);
+    public ICommand ForgetPorkbunKeysCommand { get; }
+    public ICommand EnterPorkbunKeysCommand { get; }
+
+    private void RaiseKeyStatus()
+    {
+        OnPropertyChanged(nameof(HasSavedPorkbunKeys));
+        OnPropertyChanged(nameof(PorkbunKeyStatus));
+    }
+
+    private async Task ExecuteEnterPorkbunKeys()
+    {
+        var entry = await _dialogs.AskPorkbunKeysAsync();
+        if (entry is null) return;
+        _newKeys = entry;
+        RaiseKeyStatus();
+    }
 
     private async Task ExecuteForgetPorkbunKeys()
     {
         if (!await _dialogs.ConfirmAsync("Delete the Porkbun keys saved on this computer?")) return;
         _porkbunKeys.Delete();
-        OnPropertyChanged(nameof(HasSavedPorkbunKeys));
+        RaiseKeyStatus();
         Report("Saved Porkbun keys deleted from this computer.");
-    }
-
-    // Typed keys win over saved ones. Saved keys are unlocked with the ACME passphrase.
-    private async Task<PorkbunCredentials> ResolvePorkbunKeysAsync(string passphrase)
-    {
-        if (HasTypedPorkbunKeys)
-            return new PorkbunCredentials(PorkbunApiKey.Trim(), PorkbunSecretApiKey.Trim());
-        Report("Unlocking saved Porkbun keys...");
-        return await _porkbunKeys.LoadAsync(passphrase);
     }
 
     // Transient UI inputs only: never serialized or written to application settings.
@@ -106,7 +120,11 @@ public class CreateCertificateViewModel : ViewModelBase
 
     public ICommand CreateCertificateCommand { get; }
     public string FQDN { get => _fqdn; set { _fqdn = value; OnPropertyChanged(nameof(FQDN)); } }
-    public string Email { get => _email; set { _email = value; OnPropertyChanged(nameof(Email)); } }
+    public string Email
+    {
+        get => _email;
+        set { _email = value ?? ""; OnPropertyChanged(nameof(Email)); }
+    }
     public int State { get => _state; set { _state = value; OnPropertyChanged(nameof(State)); } }
     public string ChallengeText { get => _challengeText; set { _challengeText = value; OnPropertyChanged(nameof(ChallengeText)); } }
     private void Report(string message) => ChallengeText += $"{DateTime.Now:HH:mm:ss}  {message}\n";
@@ -120,13 +138,22 @@ public class CreateCertificateViewModel : ViewModelBase
         try
         {
             var fqdn = FQDN.Trim().TrimEnd('.').ToLowerInvariant();
-            if (string.IsNullOrWhiteSpace(Email)) throw new ArgumentException("Enter an ACME contact email.");
+            if (!HasEmail) throw new ArgumentException("Enter a valid ACME contact email.");
             if (!PasswordsMatch) throw new InvalidOperationException("Enter matching, non-empty PFX passwords.");
             var exportPassword = PfxPassword;
-            if (!string.IsNullOrWhiteSpace(PorkbunApiKey) != !string.IsNullOrWhiteSpace(PorkbunSecretApiKey))
-                throw new InvalidOperationException("Enter both the Porkbun API key and the secret API key.");
-            if (!HasTypedPorkbunKeys && !HasSavedPorkbunKeys)
-                throw new InvalidOperationException("Enter your Porkbun API key and secret API key.");
+            var email = Email.Trim();
+
+            // No keys entered and none saved: ask for them now.
+            if (_newKeys is null && !HasSavedPorkbunKeys)
+            {
+                _newKeys = await _dialogs.AskPorkbunKeysAsync();
+                RaiseKeyStatus();
+                if (_newKeys is null)
+                {
+                    Report("Certificate creation cancelled: Porkbun API keys not entered.");
+                    return;
+                }
+            }
 
             // Ask before any ACME order or DNS record is created.
             var destination = await _export.ChooseDestinationAsync(fqdn);
@@ -144,18 +171,23 @@ public class CreateCertificateViewModel : ViewModelBase
                 return;
             }
 
-            porkbunKeys = await ResolvePorkbunKeysAsync(accountPassphrase);
+            // Newly entered keys win over saved ones. Saved keys are unlocked with the ACME passphrase.
+            var newKeys = _newKeys;
+            if (newKeys is null) Report("Unlocking saved Porkbun keys...");
+            porkbunKeys = newKeys?.Credentials ?? await _porkbunKeys.LoadAsync(accountPassphrase);
+            RaiseKeyStatus();
             Report("Checking Porkbun API keys...");
             await _porkbun.PingAsync(porkbunKeys);
-            if (HasTypedPorkbunKeys && RememberPorkbunKeys)
+            if (newKeys is { Remember: true })
             {
                 await _porkbunKeys.SaveAsync(porkbunKeys, accountPassphrase);
-                OnPropertyChanged(nameof(HasSavedPorkbunKeys));
+                _newKeys = null;
+                RaiseKeyStatus();
                 Report("Porkbun keys saved on this computer, encrypted with your ACME passphrase.");
             }
 
             Report("Creating Let's Encrypt ACME order...");
-            var store = await _acmeService.CreateChallengeAsync(fqdn, Email.Trim(), accountPassphrase);
+            var store = await _acmeService.CreateChallengeAsync(fqdn, email, accountPassphrase);
             if (store.Challenges.Count == 0) throw new InvalidOperationException("No DNS-01 challenges returned.");
             foreach (var challenge in store.Challenges)
             {

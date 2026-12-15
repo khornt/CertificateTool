@@ -9,17 +9,41 @@ public sealed record PorkbunCredentials(string ApiKey, string SecretApiKey)
     public override string ToString() => "PorkbunCredentials { *** }";
 }
 
+/// <summary>Keys typed in the "Enter new keys" pop-up, and whether to save them.</summary>
+public sealed record PorkbunKeyEntry(PorkbunCredentials Credentials, bool Remember);
+
 /// <summary>
-/// Keeps the user's Porkbun API keys on this computer, encrypted with the ACME account passphrase
-/// (same AES-256-GCM envelope as the ACME account). Stored next to the ACME accounts, outside the repo.
+/// Keeps the user's Porkbun API keys on this computer in one file, encrypted with the ACME account passphrase
+/// (same AES-256-GCM envelope as the ACME account). Not tied to the Let's Encrypt contact email.
 /// </summary>
 public sealed class PorkbunCredentialStore
 {
-    public string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "CertTool", "porkbun-credentials.json");
+    private readonly string _directory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CertTool");
 
-    public bool Exists => File.Exists(FilePath);
+    public string FilePath => Path.Combine(_directory, "porkbun-credentials.json");
+
+    public bool Exists
+    {
+        get
+        {
+            RestoreFromPerEmailFile();
+            return File.Exists(FilePath);
+        }
+    }
+
+    // A short-lived build (2026-12-12) moved this file to porkbun-<hash>.json, keyed by email.
+    // If that happened, move the newest such file back. Runs only when the main file is missing.
+    private void RestoreFromPerEmailFile()
+    {
+        if (File.Exists(FilePath) || !Directory.Exists(_directory)) return;
+        var newest = new DirectoryInfo(_directory).GetFiles("porkbun-*.json")
+            .Where(f => f.Name != "porkbun-credentials.json" && f.Name.Length == "porkbun-.json".Length + 64)
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault();
+        if (newest is null) return;
+        try { File.Move(newest.FullName, FilePath); } catch (IOException) { }
+    }
 
     public async Task<PorkbunCredentials> LoadAsync(string passphrase)
     {
@@ -33,19 +57,18 @@ public sealed class PorkbunCredentialStore
         {
             throw new InvalidOperationException(
                 "Could not unlock the saved Porkbun keys with this passphrase. " +
-                "Use the passphrase you saved them with, or enter the keys again.", ex);
+                "Use the passphrase you saved them with, or click \"Enter new keys\".", ex);
         }
 
         var stored = JsonSerializer.Deserialize<StoredKeys>(plaintext);
         if (stored is null || string.IsNullOrWhiteSpace(stored.ApiKey) || string.IsNullOrWhiteSpace(stored.SecretApiKey))
-            throw new InvalidDataException("The saved Porkbun keys are damaged. Enter the keys again.");
+            throw new InvalidDataException("The saved Porkbun keys are damaged. Click \"Enter new keys\".");
         return new PorkbunCredentials(stored.ApiKey, stored.SecretApiKey);
     }
 
     public async Task SaveAsync(PorkbunCredentials credentials, string passphrase)
     {
-        var directory = Path.GetDirectoryName(FilePath)!;
-        Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(_directory);
         var plaintext = JsonSerializer.Serialize(new StoredKeys
         {
             ApiKey = credentials.ApiKey,

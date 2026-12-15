@@ -1,4 +1,4 @@
-namespace CertTool.Models;
+namespace CertTool;
 
 public class AppConfig
 {

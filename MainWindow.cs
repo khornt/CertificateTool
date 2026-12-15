@@ -49,10 +49,10 @@ public sealed class MainWindow : Window
         _services = services;
 
         Title = "CertTool — Certificate Manager";
-        Width = 780;
-        Height = 820;
-        MinWidth = 620;
-        MinHeight = 600;
+        Width = 820;
+        Height = 900;
+        MinWidth = 660;
+        MinHeight = 680;
 
         Background = new SolidColorBrush(Color.Parse("#1E1E1E"));
         Foreground = Brushes.White;
@@ -258,8 +258,8 @@ public sealed class MainWindow : Window
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,*"),
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             ColumnSpacing = 16,
-            RowSpacing = 12,
-            MinHeight = 480
+            RowSpacing = 14,
+            MinHeight = 580
         };
 
         void Place(Control control, int row, int column = 0, int span = 1)
@@ -277,41 +277,34 @@ public sealed class MainWindow : Window
         Place(LabeledInput("Contact email",
             BoundText(() => vm.Email, v => vm.Email = v)), 1, 1);
 
-        Place(LabeledInput("Porkbun API key",
-            PasswordInput(() => vm.PorkbunApiKey, v => vm.PorkbunApiKey = v)), 2, 0);
-        Place(LabeledInput("Porkbun secret API key",
-            PasswordInput(() => vm.PorkbunSecretApiKey, v => vm.PorkbunSecretApiKey = v)), 2, 1);
+        // Porkbun keys are entered in a pop-up; the page only says which keys will be used.
+        Place(SectionHeader("Porkbun API keys"), 2, span: 2);
 
-        var keyOptions = new StackPanel
+        var keyStatus = new TextBlock
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 14
+            Text = vm.PorkbunKeyStatus,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = LabelBrush
         };
 
-        var remember = new CheckBox
+        var keyButtons = new WrapPanel { Orientation = Orientation.Horizontal };
+        keyButtons.Children.Add(new Button
         {
-            Content = "Remember keys on this computer (encrypted with your ACME passphrase)",
-            IsChecked = vm.RememberPorkbunKeys,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        remember.IsCheckedChanged += (_, _) => vm.RememberPorkbunKeys = remember.IsChecked == true;
-        keyOptions.Children.Add(remember);
-
-        var savedKeys = new TextBlock
-        {
-            Text = "Saved keys found: leave the fields empty to use them.",
-            Foreground = LabelBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsVisible = vm.HasSavedPorkbunKeys
-        };
-        keyOptions.Children.Add(savedKeys);
-
-        keyOptions.Children.Add(new Button
+            Content = "Enter new keys\u2026",
+            Command = vm.EnterPorkbunKeysCommand,
+            Margin = new Thickness(0, 0, 10, 6)
+        });
+        keyButtons.Children.Add(new Button
         {
             Content = "Forget saved keys",
-            Command = vm.ForgetPorkbunKeysCommand
+            Command = vm.ForgetPorkbunKeysCommand,
+            Margin = new Thickness(0, 0, 10, 6)
         });
-        Place(keyOptions, 3, span: 2);
+
+        var keyBlock = new StackPanel { Spacing = 8 };
+        keyBlock.Children.Add(keyStatus);
+        keyBlock.Children.Add(keyButtons);
+        Place(keyBlock, 3, span: 2);
 
         Place(LabeledInput("PFX password",
             PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 4, 0);
@@ -333,7 +326,7 @@ public sealed class MainWindow : Window
 
         var mismatch = new TextBlock
         {
-            Text = "⚠ Both PFX passwords must match.",
+            Text = "⚠ Enter the same PFX password in both fields to enable this button.",
             Foreground = WarningBrush,
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = !vm.PasswordsMatch
@@ -342,7 +335,7 @@ public sealed class MainWindow : Window
         actions.Children.Add(mismatch);
         Place(actions, 5, span: 2);
 
-        var progress = OutputBox(vm.ChallengeText, minHeight: 120);
+        var progress = OutputBox(vm.ChallengeText, minHeight: 200);
         Place(OutputSection("ACME progress", progress), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>
@@ -353,8 +346,8 @@ public sealed class MainWindow : Window
             if (e.PropertyName == nameof(vm.PasswordsMatch))
                 mismatch.IsVisible = !vm.PasswordsMatch;
 
-            if (e.PropertyName == nameof(vm.HasSavedPorkbunKeys))
-                savedKeys.IsVisible = vm.HasSavedPorkbunKeys;
+            if (e.PropertyName == nameof(vm.PorkbunKeyStatus))
+                keyStatus.Text = vm.PorkbunKeyStatus;
         };
 
         ShowPage(page, fill: true);
@@ -437,7 +430,7 @@ public sealed class MainWindow : Window
 
             HorizontalAlignment = HorizontalAlignment.Stretch,
 
-            Height = 300,
+            Height = 400,
             Text = vm.Jwk
         };
 
@@ -470,7 +463,7 @@ public sealed class MainWindow : Window
                 "Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"),
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             ColumnSpacing = 16,
-            RowSpacing = 10
+            RowSpacing = 14
         };
 
         void Place(Control control, int row, int column = 0, int span = 1)
@@ -551,10 +544,12 @@ public sealed class MainWindow : Window
             vm.SelectedSignatureHash =
                 hash.SelectedItem?.ToString() ?? "SHA256";
 
-        // Three equal columns spanning the full form width.
+        var validDays = BoundText(() => vm.ValidDays, v => vm.ValidDays = v);
+
+        // Four equal columns spanning the full form width.
         var keyRow = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,*"),
             ColumnSpacing = 16
         };
 
@@ -563,10 +558,13 @@ public sealed class MainWindow : Window
         var hashBlock = LabeledInput("Signature hash", hash);
         Grid.SetColumn(algoBlock, 0);
         Grid.SetColumn(sizeBlock, 1);
+        var daysBlock = LabeledInput("Valid days", validDays);
         Grid.SetColumn(hashBlock, 2);
+        Grid.SetColumn(daysBlock, 3);
         keyRow.Children.Add(algoBlock);
         keyRow.Children.Add(sizeBlock);
         keyRow.Children.Add(hashBlock);
+        keyRow.Children.Add(daysBlock);
         Place(keyRow, 7, span: 2);
 
         var selfSigned = new CheckBox
@@ -625,11 +623,11 @@ public sealed class MainWindow : Window
         var page = new Grid
         {
             Margin = new Thickness(24, 12, 24, 20),
-            MinHeight = 520,
+            MinHeight = 640,
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,3*,2*"),
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             ColumnSpacing = 16,
-            RowSpacing = 10
+            RowSpacing = 14
         };
 
         void Place(Control control, int row, int column = 0, int span = 1)
@@ -673,10 +671,10 @@ public sealed class MainWindow : Window
         });
         Place(tokenActions, 4, span: 2);
 
-        var output = OutputBox(vm.TokenJson, minHeight: 90);
+        var output = OutputBox(vm.TokenJson, minHeight: 150);
         Place(OutputSection("Token response (JSON)", output), 5, span: 2);
 
-        var validation = OutputBox(vm.ValidationResult, minHeight: 60);
+        var validation = OutputBox(vm.ValidationResult, minHeight: 100);
         Place(OutputSection("Validation result", validation), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>

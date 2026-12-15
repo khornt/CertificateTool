@@ -1,3 +1,5 @@
+using CertTool.Services.Porkbun;
+
 namespace CertTool.Services;
 
 /// <summary>
@@ -13,4 +15,7 @@ public interface IPlatformDialogs
     Task<bool> ConfirmAsync(string text);
     void ShowMessage(string? text);
     Task<string?> AskAcmePassphraseAsync();
+
+    /// <summary>Asks for the Porkbun API key pair. Null when cancelled.</summary>
+    Task<PorkbunKeyEntry?> AskPorkbunKeysAsync();
 }
