@@ -3,10 +3,10 @@ using System.Security.Cryptography.X509Certificates;
 namespace CertTool.Services;
 
 /// <summary>
-/// Finds certificates by thumbprint in the OS certificate store.
-/// Windows: LocalMachine/My first, then CurrentUser/My.
-/// Linux and macOS: only CurrentUser/My, because .NET only opens the Root and
-/// CertificateAuthority stores under LocalMachine there.
+///     Finds certificates by thumbprint in the OS certificate store.
+///     Windows: LocalMachine/My first, then CurrentUser/My.
+///     Linux and macOS: only CurrentUser/My, because .NET only opens the Root and
+///     CertificateAuthority stores under LocalMachine there.
 /// </summary>
 public static class CertificateStoreLookup
 {
@@ -29,14 +29,18 @@ public static class CertificateStoreLookup
             using var store = new X509Store(name, location);
             store.Open(OpenFlags.ReadOnly);
             var match = store.Certificates
-                .FirstOrDefault(c => string.Equals(Normalize(c.Thumbprint), wanted, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(c =>
+                    string.Equals(Normalize(c.Thumbprint), wanted, StringComparison.OrdinalIgnoreCase));
             if (match is not null) return match;
         }
+
         return null;
     }
 
     // Thumbprints copied from Windows certificate dialogs often contain spaces
     // and an invisible left-to-right mark (U+200E).
-    private static string Normalize(string? thumbprint) =>
-        new((thumbprint ?? "").Where(ch => !char.IsWhiteSpace(ch) && ch != '‎').ToArray());
+    private static string Normalize(string? thumbprint)
+    {
+        return new string((thumbprint ?? "").Where(ch => !char.IsWhiteSpace(ch) && ch != '‎').ToArray());
+    }
 }

@@ -7,9 +7,9 @@ public sealed class DnsPropagationService
 {
     private const int MaxAttempts = 36;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+    private readonly LookupClient _cloudflareDns;
 
     private readonly LookupClient _googleDns;
-    private readonly LookupClient _cloudflareDns;
 
     public DnsPropagationService()
     {

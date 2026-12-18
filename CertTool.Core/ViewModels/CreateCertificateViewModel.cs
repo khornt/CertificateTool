@@ -1,29 +1,30 @@
+using System.Net.Mail;
 using System.Windows.Input;
-using CertTool.Backend.LetsEncrypt.IO;
 using CertTool.Commands;
-using CertTool.Models;
+using CertTool.Services;
 using CertTool.Services.Acme;
 using CertTool.Services.Porkbun;
-using CertTool.Services;
 
 namespace CertTool.ViewModels;
 
 public class CreateCertificateViewModel : ViewModelBase
 {
     private readonly IAcmeService _acmeService;
-    private readonly PorkbunDnsService _porkbun;
+    private readonly IPlatformDialogs _dialogs;
     private readonly DnsPropagationService _dns;
     private readonly CertificateExportService _export;
-    private readonly IPlatformDialogs _dialogs;
+    private readonly PorkbunDnsService _porkbun;
     private readonly PorkbunCredentialStore _porkbunKeys;
+    private string _challengeText = "";
+    private string _confirmPfxPassword = "";
+    private string _email = "";
+
+    private string _fqdn = "";
+
     // Keys from the "Enter new keys" pop-up, kept in memory for this page only.
     private PorkbunKeyEntry? _newKeys;
-    private string _fqdn = "";
-    private string _email = "";
-    private string _challengeText = "";
-    private int _state;
     private string _pfxPassword = "";
-    private string _confirmPfxPassword = "";
+    private int _state;
 
     public CreateCertificateViewModel(IAcmeService acmeService, PorkbunDnsService porkbun,
         DnsPropagationService dns, CertificateExportService export, IPlatformDialogs dialogs,
@@ -38,9 +39,10 @@ public class CreateCertificateViewModel : ViewModelBase
         CreateCertificateCommand = new TaskDelegateCommand(ExecuteCreateCertificate, () => State == 0 && PasswordsMatch)
             .ObservesProperty(() => State)
             .ObservesProperty(() => PasswordsMatch);
-        ForgetPorkbunKeysCommand = new TaskDelegateCommand(ExecuteForgetPorkbunKeys, () => State == 0 && HasSavedPorkbunKeys)
-            .ObservesProperty(() => State)
-            .ObservesProperty(() => HasSavedPorkbunKeys);
+        ForgetPorkbunKeysCommand =
+            new TaskDelegateCommand(ExecuteForgetPorkbunKeys, () => State == 0 && HasSavedPorkbunKeys)
+                .ObservesProperty(() => State)
+                .ObservesProperty(() => HasSavedPorkbunKeys);
         EnterPorkbunKeysCommand = new TaskDelegateCommand(ExecuteEnterPorkbunKeys, () => State == 0)
             .ObservesProperty(() => State);
     }
@@ -54,7 +56,7 @@ public class CreateCertificateViewModel : ViewModelBase
             var at = email.IndexOf('@');
             return at > 0 && at == email.LastIndexOf('@') && email.IndexOf('.', at) > at + 1 &&
                    !email.EndsWith('.') && !email.Any(char.IsWhiteSpace) &&
-                   System.Net.Mail.MailAddress.TryCreate(email, out _);
+                   MailAddress.TryCreate(email, out _);
         }
     }
 
@@ -79,6 +81,75 @@ public class CreateCertificateViewModel : ViewModelBase
     public ICommand ForgetPorkbunKeysCommand { get; }
     public ICommand EnterPorkbunKeysCommand { get; }
 
+    // Transient UI inputs only: never serialized or written to application settings.
+    public string PfxPassword
+    {
+        get => _pfxPassword;
+        set
+        {
+            _pfxPassword = value ?? "";
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PasswordsMatch));
+        }
+    }
+
+    public string ConfirmPfxPassword
+    {
+        get => _confirmPfxPassword;
+        set
+        {
+            _confirmPfxPassword = value ?? "";
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PasswordsMatch));
+        }
+    }
+
+    public bool PasswordsMatch =>
+        !string.IsNullOrWhiteSpace(PfxPassword) &&
+        string.Equals(PfxPassword, ConfirmPfxPassword, StringComparison.Ordinal);
+
+    public ICommand CreateCertificateCommand { get; }
+
+    public string FQDN
+    {
+        get => _fqdn;
+        set
+        {
+            _fqdn = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string Email
+    {
+        get => _email;
+        set
+        {
+            _email = value ?? "";
+            OnPropertyChanged();
+        }
+    }
+
+    public int State
+    {
+        get => _state;
+        set
+        {
+            _state = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ChallengeText
+    {
+        get => _challengeText;
+        set
+        {
+            _challengeText = value;
+            OnPropertyChanged();
+        }
+    }
+
     private void RaiseKeyStatus()
     {
         OnPropertyChanged(nameof(HasSavedPorkbunKeys));
@@ -101,33 +172,10 @@ public class CreateCertificateViewModel : ViewModelBase
         Report("Saved Porkbun keys deleted from this computer.");
     }
 
-    // Transient UI inputs only: never serialized or written to application settings.
-    public string PfxPassword
+    private void Report(string message)
     {
-        get => _pfxPassword;
-        set { _pfxPassword = value ?? ""; OnPropertyChanged(); OnPropertyChanged(nameof(PasswordsMatch)); }
+        ChallengeText += $"{DateTime.Now:HH:mm:ss}  {message}\n";
     }
-
-    public string ConfirmPfxPassword
-    {
-        get => _confirmPfxPassword;
-        set { _confirmPfxPassword = value ?? ""; OnPropertyChanged(); OnPropertyChanged(nameof(PasswordsMatch)); }
-    }
-
-    public bool PasswordsMatch =>
-        !string.IsNullOrWhiteSpace(PfxPassword) &&
-        string.Equals(PfxPassword, ConfirmPfxPassword, StringComparison.Ordinal);
-
-    public ICommand CreateCertificateCommand { get; }
-    public string FQDN { get => _fqdn; set { _fqdn = value; OnPropertyChanged(nameof(FQDN)); } }
-    public string Email
-    {
-        get => _email;
-        set { _email = value ?? ""; OnPropertyChanged(nameof(Email)); }
-    }
-    public int State { get => _state; set { _state = value; OnPropertyChanged(nameof(State)); } }
-    public string ChallengeText { get => _challengeText; set { _challengeText = value; OnPropertyChanged(nameof(ChallengeText)); } }
-    private void Report(string message) => ChallengeText += $"{DateTime.Now:HH:mm:ss}  {message}\n";
 
     private async Task ExecuteCreateCertificate()
     {
@@ -195,15 +243,18 @@ public class CreateCertificateViewModel : ViewModelBase
                 var record = await _porkbun.CreateTxtAsync(porkbunKeys, challenge.DnsKey, challenge.VerificationValue);
                 records.Add(record);
             }
+
             foreach (var challenge in store.Challenges)
             {
                 Report($"Checking DNS propagation: {challenge.DnsKey}");
                 await _dns.WaitForTxtAsync(challenge.DnsKey, challenge.VerificationValue, Report);
             }
+
             Report("Requesting ACME challenge validation...");
             await _acmeService.ValidateChallengeAsync(store);
             Report("Finalizing order and retrieving certificate...");
-            if (store.Account is null || store.Order is null) throw new InvalidOperationException("ACME account or order is missing.");
+            if (store.Account is null || store.Order is null)
+                throw new InvalidOperationException("ACME account or order is missing.");
             var certificate = await _acmeService.GenerateCertificateAsync(store.Account, store.Order, fqdn);
 
             Report($"Saving certificate files to: {destination.Directory}");
@@ -218,10 +269,16 @@ public class CreateCertificateViewModel : ViewModelBase
         {
             // Cleanup failure is reported, never hidden. Limit deletion to IDs created during this run.
             foreach (var record in records)
-            {
-                try { await _porkbun.DeleteAsync(porkbunKeys!, record); Report($"Deleted temporary DNS record {record.Id}."); }
-                catch (Exception ex) { Report($"WARNING: Remove temporary Porkbun TXT record ID {record.Id} manually: {ex.Message}"); }
-            }
+                try
+                {
+                    await _porkbun.DeleteAsync(porkbunKeys!, record);
+                    Report($"Deleted temporary DNS record {record.Id}.");
+                }
+                catch (Exception ex)
+                {
+                    Report($"WARNING: Remove temporary Porkbun TXT record ID {record.Id} manually: {ex.Message}");
+                }
+
             State = 0;
         }
     }

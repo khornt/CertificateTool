@@ -7,7 +7,7 @@ const out = process.argv[2];
 let seed = 0x5eb8ff;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 const b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const line = n => Array.from({ length: n }, () => b64[Math.floor(rnd() * 64)]).join('');
+const line = n => Array.from({length: n}, () => b64[Math.floor(rnd() * 64)]).join('');
 
 const accent = '#5EB8FF';
 let s = [];
@@ -72,16 +72,16 @@ const node = (x, y, w, h, op, label) => `
     <text x="${w - 18}" y="${h / 2 + 5}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="1.5" fill="${accent}" fill-opacity="${op * 0.55}">${label}</text>
   </g>`;
 const link = (x1, y1, x2, y2, op) => {
-  const my = (y1 + y2) / 2;
-  return `<path d="M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}" fill="none" stroke="${accent}" stroke-opacity="${op}" stroke-width="1.4"/>
+    const my = (y1 + y2) / 2;
+    return `<path d="M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}" fill="none" stroke="${accent}" stroke-opacity="${op}" stroke-width="1.4"/>
   <circle cx="${x2}" cy="${y2}" r="3" fill="${accent}" fill-opacity="${op * 1.6}"/>`;
 };
-const R = { x: 1560, y: 960 }, I = { x: 1560, y: 1150 };
-const L = [{ x: 1340, y: 1340 }, { x: 1560, y: 1340 }, { x: 1780, y: 1340 }];
+const R = {x: 1560, y: 960}, I = {x: 1560, y: 1150};
+const L = [{x: 1340, y: 1340}, {x: 1560, y: 1340}, {x: 1780, y: 1340}];
 let c = [`<g>`];
 // Rings behind the root: a quiet "handshake" / trust-anchor motif.
 for (let k = 1; k <= 5; k++)
-  c.push(`<circle cx="${R.x}" cy="${R.y}" r="${60 + k * 70}" fill="none" stroke="${accent}" stroke-opacity="${0.07 - k * 0.011}" stroke-width="1" ${k % 2 ? 'stroke-dasharray="2 10"' : ''}/>`);
+    c.push(`<circle cx="${R.x}" cy="${R.y}" r="${60 + k * 70}" fill="none" stroke="${accent}" stroke-opacity="${0.07 - k * 0.011}" stroke-width="1" ${k % 2 ? 'stroke-dasharray="2 10"' : ''}/>`);
 c.push(link(R.x, R.y + 32, I.x, I.y - 32, 0.25));
 for (const l of L) c.push(link(I.x, I.y + 32, l.x, l.y - 28, 0.2));
 c.push(node(R.x, R.y, 220, 64, 0.55, 'ROOT CA'));

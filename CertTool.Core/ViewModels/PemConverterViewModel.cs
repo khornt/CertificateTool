@@ -1,188 +1,191 @@
-
-
 using System.Windows.Input;
-
-using CertTool.Models;
 using CertTool.Models.Jwk;
 using CertTool.Services;
 
-namespace CertTool.ViewModels
+namespace CertTool.ViewModels;
+
+public class PemConverterViewModel : ViewModelBase
 {
-    public class PemConverterViewModel : ViewModelBase
+    private readonly IPlatformDialogs _dialogs;
+
+    private readonly JwkCreator _jwkCreator;
+
+    private readonly INavigationService _navigationService;
+    private readonly PubKeyHandler _pubKeyHandler;
+    private string _fileLabel = "";
+    private string _jwk = "";
+    private string _kid = "";
+    private string _publicKey = "";
+    private string _rsaKey = "";
+    private string _selectedFilePath = "";
+
+    public PemConverterViewModel(
+        JwkCreator jwkCreator,
+        PubKeyHandler pubKeyHandler,
+        NavigationService<CreateCertificateViewModel> navigationService,
+        AppConfig config,
+        IPlatformDialogs dialogs)
     {
-        private string _selectedFilePath = "";
-        private string _publicKey = "";
-        private string _fileLabel = "";
-        private string _kid = "";
-        private string _jwk = "";
-        private string _rsaKey = "";
+        _dialogs = dialogs;
+        SelectFileCommand = new DelegateCommand(async () => await ExecuteSelectFileCommand());
+        CreateJwkFileCommand = new DelegateCommand(async () => await ExecuteCreateJwkCommand());
+        SelectCertificateCommand = new DelegateCommand(ExecuteSelectCertificateCommand);
 
-        private readonly JwkCreator _jwkCreator;
-        private readonly PubKeyHandler _pubKeyHandler;
+        _jwkCreator = jwkCreator;
+        _pubKeyHandler = pubKeyHandler;
+        _navigationService = navigationService;
 
-        private readonly INavigationService _navigationService;
-        private readonly IPlatformDialogs _dialogs;
 
-        public ICommand SelectFileCommand { get; private set; }
-        public ICommand SelectCertificateCommand { get; private set; }
-        public ICommand CreateJwkFileCommand { get; private set; }
-        public ICommand NavigateTestPage { get; private set; }
+        AlgorithmDropDown = config.RsaKeys;
+        NavigateTestPage = new DelegateCommand(ExecuteTestCommand);
+        ;
+    }
 
-        public PemConverterViewModel(
-            JwkCreator jwkCreator,
-            PubKeyHandler pubKeyHandler,
-            NavigationService<CreateCertificateViewModel> navigationService,
-            AppConfig config,
-            IPlatformDialogs dialogs)
+    public ICommand SelectFileCommand { get; private set; }
+    public ICommand SelectCertificateCommand { get; private set; }
+    public ICommand CreateJwkFileCommand { get; private set; }
+    public ICommand NavigateTestPage { get; private set; }
+
+
+    public string SelectedFilePath
+    {
+        get => _selectedFilePath;
+        set
         {
-            _dialogs = dialogs;
-            SelectFileCommand = new DelegateCommand(async () => await ExecuteSelectFileCommand());
-            CreateJwkFileCommand = new DelegateCommand(async () => await ExecuteCreateJwkCommand());
-            SelectCertificateCommand = new DelegateCommand(ExecuteSelectCertificateCommand);
-            
-            _jwkCreator = jwkCreator;
-            _pubKeyHandler = pubKeyHandler;
-            _navigationService = navigationService;
-
-
-            AlgorithmDropDown = config.RsaKeys;
-            NavigateTestPage = new DelegateCommand(ExecuteTestCommand); ;
+            _selectedFilePath = value;
+            OnPropertyChanged();
         }
+    }
 
-  
-
-        public string SelectedFilePath
+    public string FileLabel
+    {
+        get => _fileLabel;
+        set
         {
-            get { return _selectedFilePath; }
-            set { _selectedFilePath = value; OnPropertyChanged("SelectedFilePath"); }
+            _fileLabel = value;
+            OnPropertyChanged();
         }
+    }
 
-        public string FileLabel
+
+    public string Algorithm
+    {
+        get => _rsaKey;
+        set
         {
-            get { return _fileLabel; }
-            set { _fileLabel = value; OnPropertyChanged("FileLabel"); }
+            _rsaKey = value;
+            OnPropertyChanged();
         }
+    }
 
-
-        public string Algorithm
+    public string PublicKey
+    {
+        get => _publicKey;
+        set
         {
-            get { return _rsaKey; }
-            set { _rsaKey = value; OnPropertyChanged("Algorithm"); }
+            _publicKey = value;
+            OnPropertyChanged();
         }
+    }
 
-        public string PublicKey
+
+    public string Kid
+    {
+        get => _kid;
+        set
         {
-            get { return _publicKey; }
-            set { _publicKey = value; OnPropertyChanged("PublicKey"); }
+            _kid = value;
+            OnPropertyChanged();
         }
+    }
 
-
-        public string Kid
+    public string Jwk
+    {
+        get => _jwk;
+        set
         {
-            get { return _kid; }
-            set { _kid = value; OnPropertyChanged("Kid"); }
+            _jwk = value;
+            OnPropertyChanged();
         }
+    }
 
-        public string Jwk
+    public List<string> AlgorithmDropDown { get; }
+
+
+    private void ExecuteSelectCertificateCommand()
+    {
+        if (!PreValidateInput()) return;
+
+        var key = _pubKeyHandler.GetPublicKeyFromSertificate(Kid);
+
+        if (string.IsNullOrEmpty(key))
         {
-            get { return _jwk; }
-            set { _jwk = value; OnPropertyChanged("Jwk"); }
-        }
-
-        public List<string> AlgorithmDropDown { get; }
-
-        
-
-        
-        private void ExecuteSelectCertificateCommand()
-        {
-            
-            if (!PreValidateInput()) return;
-
-            var key = _pubKeyHandler.GetPublicKeyFromSertificate(Kid);
-
-            if (string.IsNullOrEmpty(key))
-            {
-                _dialogs.ShowMessage($"Could not find certificate {Kid} in {CertificateStoreLookup.SearchedStores}.");
-                return;
-            }
-             
-
-            var response = _jwkCreator.CreateJwk(key, Kid, Algorithm);
-
-            if (response.Success == true && response.DigDirJwkString != null)
-            {
-                Jwk = response.DigDirJwkString;
-            }
-            else
-            {
-
-                _dialogs.ShowMessage(response.ErrorCode);
-            }
-            return;
-        }
-       
-        private async Task ExecuteCreateJwkCommand()
-        {
-           
-
-            Kid = Kid.ToUpper();
-            //var response = _jwkCreator.CreateJwk(_publicKey, Kid, Algorithm);
-
-            if (!string.IsNullOrEmpty(Jwk))
-            {                 
-                var savePath = await _dialogs.SaveFileAsync("certificate.jwk");
-                if (savePath != null && _jwkCreator.SaveToFile(Jwk, savePath))
-                {
-                    _dialogs.ShowMessage("Result saved successfully!");
-                }
-            }
-            else
-            {
-                _dialogs.ShowMessage("Failed to save Jwk to file");
-            }
+            _dialogs.ShowMessage($"Could not find certificate {Kid} in {CertificateStoreLookup.SearchedStores}.");
             return;
         }
 
-        private bool PreValidateInput()
+
+        var response = _jwkCreator.CreateJwk(key, Kid, Algorithm);
+
+        if (response.Success && response.DigDirJwkString != null)
+            Jwk = response.DigDirJwkString;
+        else
+            _dialogs.ShowMessage(response.ErrorCode);
+    }
+
+    private async Task ExecuteCreateJwkCommand()
+    {
+        Kid = Kid.ToUpper();
+        //var response = _jwkCreator.CreateJwk(_publicKey, Kid, Algorithm);
+
+        if (!string.IsNullOrEmpty(Jwk))
         {
-            if (string.IsNullOrEmpty(Kid))
-            {
-            
-                _dialogs.ShowMessage("Enter Certificate Kid!");
+            var savePath = await _dialogs.SaveFileAsync("certificate.jwk");
+            if (savePath != null && _jwkCreator.SaveToFile(Jwk, savePath))
+                _dialogs.ShowMessage("Result saved successfully!");
+        }
+        else
+        {
+            _dialogs.ShowMessage("Failed to save Jwk to file");
+        }
+    }
 
-                return false;
-            }
+    private bool PreValidateInput()
+    {
+        if (string.IsNullOrEmpty(Kid))
+        {
+            _dialogs.ShowMessage("Enter Certificate Kid!");
 
-            if (string.IsNullOrEmpty(Algorithm))
-            {
-                _dialogs.ShowMessage("Select RSA Key!");
-
-                return false;
-            }
-            return true;
+            return false;
         }
 
-        private async Task ExecuteSelectFileCommand()
+        if (string.IsNullOrEmpty(Algorithm))
         {
-            if (!PreValidateInput()) return;
-            var path = await _dialogs.OpenFileAsync();
-            if (path is null) return;
-            SelectedFilePath = path;
-            FileLabel = "Selected File: " + Path.GetFileName(path);
-            PublicKey = _pubKeyHandler.GetPublicKey(path);
-            var response = _jwkCreator.CreateJwk(PublicKey, Kid, Algorithm);
-            if (response.Success && response.DigDirJwkString is not null)
-                Jwk = response.DigDirJwkString;
-            else
-                _dialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
+            _dialogs.ShowMessage("Select RSA Key!");
+
+            return false;
         }
 
-        private void ExecuteTestCommand()
-        {
-            _navigationService.Navigate();
+        return true;
+    }
 
-        }
-        
+    private async Task ExecuteSelectFileCommand()
+    {
+        if (!PreValidateInput()) return;
+        var path = await _dialogs.OpenFileAsync();
+        if (path is null) return;
+        SelectedFilePath = path;
+        FileLabel = "Selected File: " + Path.GetFileName(path);
+        PublicKey = _pubKeyHandler.GetPublicKey(path);
+        var response = _jwkCreator.CreateJwk(PublicKey, Kid, Algorithm);
+        if (response.Success && response.DigDirJwkString is not null)
+            Jwk = response.DigDirJwkString;
+        else
+            _dialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
+    }
+
+    private void ExecuteTestCommand()
+    {
+        _navigationService.Navigate();
     }
 }

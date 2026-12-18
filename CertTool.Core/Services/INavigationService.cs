@@ -1,8 +1,6 @@
-﻿
-namespace CertTool.Services
+﻿namespace CertTool.Services;
+
+public interface INavigationService
 {
-    public interface INavigationService
-    {
-        void Navigate();
-    }
+    void Navigate();
 }

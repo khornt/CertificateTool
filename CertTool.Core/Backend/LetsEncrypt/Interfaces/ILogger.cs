@@ -1,21 +1,20 @@
-﻿namespace CertTool.Backend.LetsEncrypt.Interfaces
+﻿namespace CertTool.Backend.LetsEncrypt.Interfaces;
+
+public interface ILogger
 {
-    public interface ILogger
-    {
-        // Error
+    // Error
 
-        void LogError(Exception ex);
+    void LogError(Exception ex);
 
-        Task LogErrorAsync(Exception ex);
+    Task LogErrorAsync(Exception ex);
 
-        void LogError(string subject, string? message = null);
+    void LogError(string subject, string? message = null);
 
-        Task LogErrorAsync(string subject, string? message = null);
+    Task LogErrorAsync(string subject, string? message = null);
 
-        // Message
+    // Message
 
-        void LogMessage(string subject, string? message = null);
+    void LogMessage(string subject, string? message = null);
 
-        Task LogMessageAsync(string subject, string? message = null);
-    }
+    Task LogMessageAsync(string subject, string? message = null);
 }

@@ -1,4 +1,3 @@
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,25 +5,14 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Microsoft.Extensions.DependencyInjection;
 using CertTool.Services;
 using CertTool.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CertTool;
 
 public sealed class MainWindow : Window
 {
-    private readonly IServiceProvider _services;
-
-    // Hosts every page. Vertical scrolling only; horizontal scrolling is
-    // disabled to constrain the page to the available window width.
-    private readonly ScrollViewer _scroller = new()
-    {
-        Background = Brushes.Transparent,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-    };
-
     private static readonly FontFamily MonoFont =
         new("Cascadia Mono, Consolas, Courier New, monospace");
 
@@ -39,6 +27,17 @@ public sealed class MainWindow : Window
 
     private static readonly IBrush WarningBrush =
         new SolidColorBrush(Color.Parse("#F2B35B"));
+
+    // Hosts every page. Vertical scrolling only; horizontal scrolling is
+    // disabled to constrain the page to the available window width.
+    private readonly ScrollViewer _scroller = new()
+    {
+        Background = Brushes.Transparent,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+    };
+
+    private readonly IServiceProvider _services;
 
     // A "fill" page is sized to the visible height so star rows share
     // the space; its MinHeight decides when scrolling kicks in instead.
@@ -147,21 +146,27 @@ public sealed class MainWindow : Window
         return button;
     }
 
-    private static StackPanel Panel() => new()
+    private static StackPanel Panel()
     {
-        Margin = new Thickness(24, 12, 24, 24),
-        Spacing = 12,
-        Background = Brushes.Transparent,
+        return new StackPanel
+        {
+            Margin = new Thickness(24, 12, 24, 24),
+            Spacing = 12,
+            Background = Brushes.Transparent,
 
-        HorizontalAlignment = HorizontalAlignment.Stretch
-    };
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+    }
 
-    private static TextBlock Heading(string text) => new()
+    private static TextBlock Heading(string text)
     {
-        Text = text,
-        FontSize = 21,
-        FontWeight = FontWeight.SemiBold
-    };
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = 21,
+            FontWeight = FontWeight.SemiBold
+        };
+    }
 
     private static void Field(
         StackPanel parent,
@@ -234,10 +239,7 @@ public sealed class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        eye.IsCheckedChanged += (_, _) =>
-        {
-            box.PasswordChar = eye.IsChecked == true ? '\0' : '●';
-        };
+        eye.IsCheckedChanged += (_, _) => { box.PasswordChar = eye.IsChecked == true ? '\0' : '●'; };
 
         Grid.SetColumn(eye, 1);
         row.Children.Add(eye);
@@ -273,7 +275,7 @@ public sealed class MainWindow : Window
         Place(Heading("Let's Encrypt certificate (Porkbun DNS-01)"), 0, span: 2);
 
         Place(LabeledInput("Fully qualified domain name",
-            BoundText(() => vm.FQDN, v => vm.FQDN = v)), 1, 0);
+            BoundText(() => vm.FQDN, v => vm.FQDN = v)), 1);
         Place(LabeledInput("Contact email",
             BoundText(() => vm.Email, v => vm.Email = v)), 1, 1);
 
@@ -307,7 +309,7 @@ public sealed class MainWindow : Window
         Place(keyBlock, 3, span: 2);
 
         Place(LabeledInput("PFX password",
-            PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 4, 0);
+            PasswordInput(() => vm.PfxPassword, v => vm.PfxPassword = v)), 4);
         Place(LabeledInput("Confirm PFX password",
             PasswordInput(() => vm.ConfirmPfxPassword, v => vm.ConfirmPfxPassword = v)), 4, 1);
 
@@ -335,7 +337,7 @@ public sealed class MainWindow : Window
         actions.Children.Add(mismatch);
         Place(actions, 5, span: 2);
 
-        var progress = OutputBox(vm.ChallengeText, minHeight: 200);
+        var progress = OutputBox(vm.ChallengeText, 200);
         Place(OutputSection("ACME progress", progress), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>
@@ -350,7 +352,7 @@ public sealed class MainWindow : Window
                 keyStatus.Text = vm.PorkbunKeyStatus;
         };
 
-        ShowPage(page, fill: true);
+        ShowPage(page, true);
     }
 
     private void ShowPem()
@@ -479,21 +481,22 @@ public sealed class MainWindow : Window
         Place(SectionHeader("Subject"), 1, span: 2);
 
         Place(LabeledInput("Common name / hostname",
-            BoundText(() => vm.CommonName, v => vm.CommonName = v)), 2, 0);
+            BoundText(() => vm.CommonName, v => vm.CommonName = v)), 2);
         Place(LabeledInput("Country",
             BoundText(() => vm.Country, v => vm.Country = v)), 2, 1);
 
         Place(LabeledInput("Organization",
-            BoundText(() => vm.Org, v => vm.Org = v)), 3, 0);
+            BoundText(() => vm.Org, v => vm.Org = v)), 3);
         Place(LabeledInput("Organizational unit",
             BoundText(() => vm.OrgUnit, v => vm.OrgUnit = v)), 3, 1);
 
         Place(LabeledInput("Locality",
-            BoundText(() => vm.Localilty, v => vm.Localilty = v)), 4, 0);
+            BoundText(() => vm.Localilty, v => vm.Localilty = v)), 4);
         Place(LabeledInput("State",
             BoundText(() => vm.State, v => vm.State = v)), 4, 1);
 
-        Place(LabeledInput("Subject alternative names (comma separated DNS names / IPs, common name is always included)",
+        Place(LabeledInput(
+            "Subject alternative names (comma separated DNS names / IPs, common name is always included)",
             BoundText(() => vm.SubjectAltNames, v => vm.SubjectAltNames = v)), 5, span: 2);
 
         Place(SectionHeader("Key and signature"), 6, span: 2);
@@ -509,9 +512,7 @@ public sealed class MainWindow : Window
         {
             if (algo.SelectedItem is
                 CertificateGenerator.KeyAlgorithm value)
-            {
                 vm.SelectedAlgorithm = value;
-            }
         };
 
         var size = new ComboBox
@@ -599,7 +600,7 @@ public sealed class MainWindow : Window
 
         Place(SectionHeader("Passwords"), 9, span: 2);
 
-        Place(rootPassword, 10, 0);
+        Place(rootPassword, 10);
         Place(LabeledInput("Certificate password",
             PasswordInput(() => vm.CertPwd, v => vm.CertPwd = v)), 10, 1);
 
@@ -644,12 +645,12 @@ public sealed class MainWindow : Window
             BoundText(() => vm.TokenEndpoint, value => vm.TokenEndpoint = value)), 1, span: 2);
 
         Place(LabeledInput("Client ID",
-            BoundText(() => vm.ClientId, value => vm.ClientId = value)), 2, 0);
+            BoundText(() => vm.ClientId, value => vm.ClientId = value)), 2);
         Place(LabeledInput("Expected audience (aud)",
             BoundText(() => vm.ExpectedAudience, value => vm.ExpectedAudience = value)), 2, 1);
 
         Place(LabeledInput("Certificate thumbprint",
-            BoundText(() => vm.CertificateThumbprint, value => vm.CertificateThumbprint = value)), 3, 0);
+            BoundText(() => vm.CertificateThumbprint, value => vm.CertificateThumbprint = value)), 3);
         Place(LabeledInput("KID (JWT header, optional)",
             BoundText(() => vm.Kid, value => vm.Kid = value)), 3, 1);
 
@@ -671,10 +672,10 @@ public sealed class MainWindow : Window
         });
         Place(tokenActions, 4, span: 2);
 
-        var output = OutputBox(vm.TokenJson, minHeight: 150);
+        var output = OutputBox(vm.TokenJson, 150);
         Place(OutputSection("Token response (JSON)", output), 5, span: 2);
 
-        var validation = OutputBox(vm.ValidationResult, minHeight: 100);
+        var validation = OutputBox(vm.ValidationResult, 100);
         Place(OutputSection("Validation result", validation), 6, span: 2);
 
         vm.PropertyChanged += (_, e) =>
@@ -685,7 +686,7 @@ public sealed class MainWindow : Window
                 validation.Text = vm.ValidationResult;
         };
 
-        ShowPage(page, fill: true);
+        ShowPage(page, true);
     }
 
     // Small accent caption with a thin rule, used to group form rows.

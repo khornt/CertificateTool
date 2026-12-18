@@ -9,42 +9,71 @@ namespace CertTool.ViewModels;
 
 public sealed class TokenViewModel : ViewModelBase
 {
+    private readonly IPlatformDialogs _dialogs;
     private readonly TokenService _tokenService;
     private readonly TokenValidationService _validationService;
-    private readonly IPlatformDialogs _dialogs;
     private string _accessToken = string.Empty;
+    private string _certificateThumbprint = "4A6820E3E9CA31C4696E9672C60D0D7E0B7F3CB4";
+    private string _clientId = "my-api-client";
     private string _expectedAudience = "my-apii";
-    private string _validationResult = string.Empty;
+    private string _kid = string.Empty;
 
     // Defaults previously used by TokenService. KID is deliberately empty.
     private string _tokenEndpoint = "https://auth.horntvedt.com/realms/master/protocol/openid-connect/token";
-    private string _clientId = "my-api-client";
-    private string _certificateThumbprint = "4A6820E3E9CA31C4696E9672C60D0D7E0B7F3CB4";
-    private string _kid = string.Empty;
     private string _tokenJson = string.Empty;
+    private string _validationResult = string.Empty;
+
+    public TokenViewModel(TokenService tokenService, TokenValidationService validationService, IPlatformDialogs dialogs)
+    {
+        _dialogs = dialogs;
+        _tokenService = tokenService;
+        _validationService = validationService;
+        TokenCommand = new TaskDelegateCommand(ExecuteTokenCommand, () => true);
+        ValidateTokenCommand = new TaskDelegateCommand(ExecuteValidateTokenCommand, () => true);
+    }
 
     public string TokenEndpoint
     {
         get => _tokenEndpoint;
-        set { if (_tokenEndpoint == value) return; _tokenEndpoint = value; OnPropertyChanged(); }
+        set
+        {
+            if (_tokenEndpoint == value) return;
+            _tokenEndpoint = value;
+            OnPropertyChanged();
+        }
     }
 
     public string ClientId
     {
         get => _clientId;
-        set { if (_clientId == value) return; _clientId = value; OnPropertyChanged(); }
+        set
+        {
+            if (_clientId == value) return;
+            _clientId = value;
+            OnPropertyChanged();
+        }
     }
 
     public string CertificateThumbprint
     {
         get => _certificateThumbprint;
-        set { if (_certificateThumbprint == value) return; _certificateThumbprint = value; OnPropertyChanged(); }
+        set
+        {
+            if (_certificateThumbprint == value) return;
+            _certificateThumbprint = value;
+            OnPropertyChanged();
+        }
     }
 
     public string Kid
     {
         get => _kid;
-        set { if (_kid == value) return; _kid = value; OnPropertyChanged(); }
+        set
+        {
+            if (_kid == value) return;
+            _kid = value;
+            OnPropertyChanged();
+        }
     }
 
 
@@ -62,26 +91,27 @@ public sealed class TokenViewModel : ViewModelBase
     public string ExpectedAudience
     {
         get => _expectedAudience;
-        set { if (_expectedAudience == value) return; _expectedAudience = value; OnPropertyChanged(); }
+        set
+        {
+            if (_expectedAudience == value) return;
+            _expectedAudience = value;
+            OnPropertyChanged();
+        }
     }
 
     public string ValidationResult
     {
         get => _validationResult;
-        private set { if (_validationResult == value) return; _validationResult = value; OnPropertyChanged(); }
+        private set
+        {
+            if (_validationResult == value) return;
+            _validationResult = value;
+            OnPropertyChanged();
+        }
     }
 
     public ICommand TokenCommand { get; }
     public ICommand ValidateTokenCommand { get; }
-
-    public TokenViewModel(TokenService tokenService, TokenValidationService validationService, IPlatformDialogs dialogs)
-    {
-        _dialogs = dialogs;
-        _tokenService = tokenService;
-        _validationService = validationService;
-        TokenCommand = new TaskDelegateCommand(ExecuteTokenCommand, () => true);
-        ValidateTokenCommand = new TaskDelegateCommand(ExecuteValidateTokenCommand, () => true);
-    }
 
     private async Task ExecuteTokenCommand()
     {

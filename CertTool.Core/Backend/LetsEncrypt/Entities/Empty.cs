@@ -1,6 +1,5 @@
-﻿namespace CertTool.Backend.LetsEncrypt.Entities
+﻿namespace CertTool.Backend.LetsEncrypt.Entities;
+
+public class Empty : BaseEntity
 {
-    public class Empty : BaseEntity
-    {
-    }
 }

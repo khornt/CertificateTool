@@ -1,20 +1,13 @@
-﻿using CertTool.Models.Dto;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using CertTool.Backend.LetsEncrypt.Entities;
+﻿using CertTool.Backend.LetsEncrypt.Entities;
+using CertTool.Models.Dto;
 
-namespace CertTool.Services.Acme
+namespace CertTool.Services.Acme;
+
+public interface IAcmeService
 {
-    public interface IAcmeService
-    {
-        Task<ChallengeStore> CreateChallengeAsync(string fqdn, string email, string accountPassphrase);
+    Task<ChallengeStore> CreateChallengeAsync(string fqdn, string email, string accountPassphrase);
 
-        Task<bool> ValidateChallengeAsync(ChallengeStore challengeStore);
+    Task<bool> ValidateChallengeAsync(ChallengeStore challengeStore);
 
-        Task<Certificate> GenerateCertificateAsync(Account account, Order order, string certificateCommonName);
-        
-    }
+    Task<Certificate> GenerateCertificateAsync(Account account, Order order, string certificateCommonName);
 }

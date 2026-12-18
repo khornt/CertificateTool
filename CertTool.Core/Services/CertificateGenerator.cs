@@ -1,17 +1,31 @@
-﻿
-using System.IO;
+﻿using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 public static class CertificateGenerator
 {
-    public enum KeyAlgorithm { Rsa, Ecdsa }
+    public enum KeyAlgorithm
+    {
+        Rsa,
+        Ecdsa
+    }
 
-    public static IReadOnlyList<int> AllowedKeySizes(KeyAlgorithm algorithm) =>
-        algorithm == KeyAlgorithm.Rsa ? [2048, 3072, 4096] : [256, 384, 521];
+    private const int Pbkdf2Iterations = 100_000;
 
-    private static AsymmetricAlgorithm CreateKey(KeyAlgorithm algorithm, int keySize) =>
-        algorithm switch
+    private const string RootCaName = "LocusOHV-DMZ-TestRootCa";
+
+    private const string RootCaSubject =
+        "CN=Locus OHV DMZ Test CA, OU=OHV, O=Locus Solutions AS, " +
+        "L=Sandefjord, S=Vestfold, C=NO";
+
+    public static IReadOnlyList<int> AllowedKeySizes(KeyAlgorithm algorithm)
+    {
+        return algorithm == KeyAlgorithm.Rsa ? [2048, 3072, 4096] : [256, 384, 521];
+    }
+
+    private static AsymmetricAlgorithm CreateKey(KeyAlgorithm algorithm, int keySize)
+    {
+        return algorithm switch
         {
             KeyAlgorithm.Rsa => RSA.Create(keySize),
             KeyAlgorithm.Ecdsa => ECDsa.Create(keySize switch
@@ -23,37 +37,39 @@ public static class CertificateGenerator
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm))
         };
+    }
 
     private static CertificateRequest CreateRequest(
-        string subject, AsymmetricAlgorithm key, HashAlgorithmName hash) => key switch
+        string subject, AsymmetricAlgorithm key, HashAlgorithmName hash)
+    {
+        return key switch
         {
             RSA rsa => new CertificateRequest(subject, rsa, hash, RSASignaturePadding.Pkcs1),
             ECDsa ecdsa => new CertificateRequest(subject, ecdsa, hash),
             _ => throw new NotSupportedException("Unsupported key algorithm")
         };
+    }
 
-    private static string ExportPublicKey(AsymmetricAlgorithm key) => key switch
+    private static string ExportPublicKey(AsymmetricAlgorithm key)
     {
-        RSA rsa => rsa.ExportSubjectPublicKeyInfoPem(),
-        ECDsa ecdsa => ecdsa.ExportSubjectPublicKeyInfoPem(),
-        _ => throw new NotSupportedException("Unsupported key algorithm")
-    };
+        return key switch
+        {
+            RSA rsa => rsa.ExportSubjectPublicKeyInfoPem(),
+            ECDsa ecdsa => ecdsa.ExportSubjectPublicKeyInfoPem(),
+            _ => throw new NotSupportedException("Unsupported key algorithm")
+        };
+    }
 
     private static string ExportPrivateKey(
-        AsymmetricAlgorithm key, string password, PbeParameters encryption) => key switch
+        AsymmetricAlgorithm key, string password, PbeParameters encryption)
     {
-        RSA rsa => rsa.ExportEncryptedPkcs8PrivateKeyPem(password, encryption),
-        ECDsa ecdsa => ecdsa.ExportEncryptedPkcs8PrivateKeyPem(password, encryption),
-        _ => throw new NotSupportedException("Unsupported key algorithm")
-    };
-
-    private const int Pbkdf2Iterations = 100_000;
-
-    private const string RootCaName = "LocusOHV-DMZ-TestRootCa";
-
-    private const string RootCaSubject =
-        "CN=Locus OHV DMZ Test CA, OU=OHV, O=Locus Solutions AS, " +
-        "L=Sandefjord, S=Vestfold, C=NO";
+        return key switch
+        {
+            RSA rsa => rsa.ExportEncryptedPkcs8PrivateKeyPem(password, encryption),
+            ECDsa ecdsa => ecdsa.ExportEncryptedPkcs8PrivateKeyPem(password, encryption),
+            _ => throw new NotSupportedException("Unsupported key algorithm")
+        };
+    }
 
     public static void Generate(
         string outputDirectory,
@@ -99,11 +115,9 @@ public static class CertificateGenerator
             .ToArray();
 
         if (existing.Length > 0)
-        {
             throw new IOException(
                 "Certificate generation cancelled. These files already exist: " +
                 string.Join(", ", existing));
-        }
 
         // First generate the complete set in a private staging directory.
         // Never write directly over previously issued certificates or keys.
@@ -150,7 +164,7 @@ public static class CertificateGenerator
         }
         finally
         {
-            Directory.Delete(stagingDirectory, recursive: true);
+            Directory.Delete(stagingDirectory, true);
         }
     }
 
@@ -203,7 +217,6 @@ public static class CertificateGenerator
         DateTimeOffset notBefore,
         DateTimeOffset notAfter)
     {
-
         var request = CreateRequest(subject, serverKey, hash);
 
         AddServerExtensions(request, sanNames);
@@ -226,7 +239,7 @@ public static class CertificateGenerator
     }
 
     /// <summary>
-    /// Splits a comma separated list into distinct names (case-insensitive), with the host name first.
+    ///     Splits a comma separated list into distinct names (case-insensitive), with the host name first.
     /// </summary>
     private static List<string> ParseSubjectAlternativeNames(string hostname, string? list)
     {
@@ -267,7 +280,7 @@ public static class CertificateGenerator
         // Extended Key Usage: TLS Server Authentication
         var eku = new OidCollection
         {
-            new("1.3.6.1.5.5.7.3.1")
+            new Oid("1.3.6.1.5.5.7.3.1")
         };
 
         request.CertificateExtensions.Add(
@@ -276,13 +289,11 @@ public static class CertificateGenerator
         // Subject Alternative Name
         var san = new SubjectAlternativeNameBuilder();
         foreach (var name in sanNames)
-        {
             // IP addresses go in as IP entries, everything else as DNS names
-            if (System.Net.IPAddress.TryParse(name, out var ip))
+            if (IPAddress.TryParse(name, out var ip))
                 san.AddIpAddress(ip);
             else
                 san.AddDnsName(name);
-        }
 
         request.CertificateExtensions.Add(san.Build());
 

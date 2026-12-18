@@ -6,15 +6,18 @@ namespace CertTool.Services.Porkbun;
 /// <summary>Porkbun API key pair. Never logged: ToString hides the values.</summary>
 public sealed record PorkbunCredentials(string ApiKey, string SecretApiKey)
 {
-    public override string ToString() => "PorkbunCredentials { *** }";
+    public override string ToString()
+    {
+        return "PorkbunCredentials { *** }";
+    }
 }
 
 /// <summary>Keys typed in the "Enter new keys" pop-up, and whether to save them.</summary>
 public sealed record PorkbunKeyEntry(PorkbunCredentials Credentials, bool Remember);
 
 /// <summary>
-/// Keeps the user's Porkbun API keys on this computer in one file, encrypted with the ACME account passphrase
-/// (same AES-256-GCM envelope as the ACME account). Not tied to the Let's Encrypt contact email.
+///     Keeps the user's Porkbun API keys on this computer in one file, encrypted with the ACME account passphrase
+///     (same AES-256-GCM envelope as the ACME account). Not tied to the Let's Encrypt contact email.
 /// </summary>
 public sealed class PorkbunCredentialStore
 {
@@ -42,7 +45,13 @@ public sealed class PorkbunCredentialStore
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
         if (newest is null) return;
-        try { File.Move(newest.FullName, FilePath); } catch (IOException) { }
+        try
+        {
+            File.Move(newest.FullName, FilePath);
+        }
+        catch (IOException)
+        {
+        }
     }
 
     public async Task<PorkbunCredentials> LoadAsync(string passphrase)
@@ -61,7 +70,8 @@ public sealed class PorkbunCredentialStore
         }
 
         var stored = JsonSerializer.Deserialize<StoredKeys>(plaintext);
-        if (stored is null || string.IsNullOrWhiteSpace(stored.ApiKey) || string.IsNullOrWhiteSpace(stored.SecretApiKey))
+        if (stored is null || string.IsNullOrWhiteSpace(stored.ApiKey) ||
+            string.IsNullOrWhiteSpace(stored.SecretApiKey))
             throw new InvalidDataException("The saved Porkbun keys are damaged. Click \"Enter new keys\".");
         return new PorkbunCredentials(stored.ApiKey, stored.SecretApiKey);
     }
@@ -82,7 +92,10 @@ public sealed class PorkbunCredentialStore
                 File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(temp, FilePath, true);
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 
     public void Delete()

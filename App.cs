@@ -1,17 +1,23 @@
 using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Microsoft.Extensions.DependencyInjection;
+using Avalonia.Themes.Fluent;
 using CertTool.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CertTool;
+
 public class App : Application
 {
     private ServiceProvider? _services;
-    public override void Initialize() => Styles.Add(new FluentTheme());
+
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+    }
+
     public override void OnFrameworkInitializationCompleted()
     {
         var services = new ServiceCollection();
@@ -21,7 +27,7 @@ public class App : Application
 
         ConfigureButtonStyles();
         ConfigureTextBoxStyles();
-        
+
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -33,12 +39,13 @@ public class App : Application
                 // (Tmds.DBus.Protocol) can otherwise hit the stopped dispatcher via Dispatcher.Send
                 // and crash the process with an unhandled TaskCanceledException.
                 Environment.Exit(e.ApplicationExitCode);
-            };        }
-        base.OnFrameworkInitializationCompleted();
+            };
+        }
 
+        base.OnFrameworkInitializationCompleted();
     }
-    
-    
+
+
     private void ConfigureTextBoxStyles()
     {
         var normal = new SolidColorBrush(Color.Parse("#606060"));
@@ -90,7 +97,7 @@ public class App : Application
         Styles.Add(focusStyle);
     }
 
-    
+
     private void ConfigureButtonStyles()
     {
         var normal = new SolidColorBrush(Color.Parse("#353535"));
@@ -129,7 +136,4 @@ public class App : Application
             }
         });
     }
-    
-    
-    
 }

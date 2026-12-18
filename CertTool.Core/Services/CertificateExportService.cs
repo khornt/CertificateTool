@@ -1,19 +1,12 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
-
-
 using Certificate = CertTool.Backend.LetsEncrypt.Entities.Certificate;
 
 namespace CertTool.Services;
 
 /// <summary>
-/// One folder per certificate export. Stages the complete output set before replacing
-/// any destination files, and restores the previous files if a later move fails.
+///     One folder per certificate export. Stages the complete output set before replacing
+///     any destination files, and restores the previous files if a later move fails.
 /// </summary>
 public sealed class CertificateExportService
 {
@@ -25,10 +18,10 @@ public sealed class CertificateExportService
 
     private readonly IPlatformDialogs _dialogs;
 
-    public CertificateExportService(IPlatformDialogs dialogs) => _dialogs = dialogs;
-
-    public sealed record ExportTarget(string Directory, string Fqdn, IReadOnlyDictionary<string, FileSnapshot> Snapshots);
-    public sealed record FileSnapshot(bool Exists, long Length, DateTime LastWriteUtc);
+    public CertificateExportService(IPlatformDialogs dialogs)
+    {
+        _dialogs = dialogs;
+    }
 
     public async Task<ExportTarget?> ChooseDestinationAsync(string fqdn)
     {
@@ -53,12 +46,14 @@ public sealed class CertificateExportService
             var existing = paths.Where(File.Exists).ToArray();
             if (existing.Length != 0 && !await ConfirmOverwriteAsync(existing))
                 throw new OperationCanceledException("Certificate export cancelled because destination files changed.");
-            if (existing.Length == 0 && !await _dialogs.ConfirmAsync("The certificate output folder changed while the certificate was issued. Continue saving?"))
+            if (existing.Length == 0 &&
+                !await _dialogs.ConfirmAsync(
+                    "The certificate output folder changed while the certificate was issued. Continue saving?"))
                 throw new OperationCanceledException("Certificate export cancelled.");
         }
 
         // Materialize all formats before touching existing files.
-        var data = new byte[][]
+        var data = new[]
         {
             certificate.GeneratePfx(password),
             certificate.GenerateCrt(password),
@@ -93,6 +88,7 @@ public sealed class CertificateExportService
                     File.Move(path, backup);
                     backups.Add(path, backup);
                 }
+
                 File.Move(staged[path], path);
                 installed.Add(path);
             }
@@ -101,35 +97,60 @@ public sealed class CertificateExportService
         {
             var restoreErrors = new List<Exception>();
             foreach (var path in installed)
-            {
-                try { File.Delete(path); }
-                catch (Exception ex) { restoreErrors.Add(ex); }
-            }
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception ex)
+                {
+                    restoreErrors.Add(ex);
+                }
+
             foreach (var (original, backup) in backups)
-            {
-                try { File.Move(backup, original, overwrite: true); }
-                catch (Exception ex) { restoreErrors.Add(ex); }
-            }
+                try
+                {
+                    File.Move(backup, original, true);
+                }
+                catch (Exception ex)
+                {
+                    restoreErrors.Add(ex);
+                }
+
             if (restoreErrors.Count != 0)
-                throw new IOException("Export failed and rollback was incomplete. Check .certtool-*.bak files in the destination before retrying.", new AggregateException(restoreErrors));
+                throw new IOException(
+                    "Export failed and rollback was incomplete. Check .certtool-*.bak files in the destination before retrying.",
+                    new AggregateException(restoreErrors));
             throw;
         }
         finally
         {
             foreach (var temp in staged.Values)
-            {
-                try { if (File.Exists(temp)) File.Delete(temp); }
-                catch { /* A leftover temp file is preferable to hiding the original failure. */ }
-            }
+                try
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+                catch
+                {
+                    /* A leftover temp file is preferable to hiding the original failure. */
+                }
         }
 
         // Successful export: remove backups. Leave a backup in place if its deletion fails.
         foreach (var backup in backups.Values)
-            try { File.Delete(backup); } catch { /* Preserve recoverable backup. */ }
+            try
+            {
+                File.Delete(backup);
+            }
+            catch
+            {
+                /* Preserve recoverable backup. */
+            }
     }
 
-    private static string[] GetPaths(string directory, string fqdn) =>
-        Extensions.Select(ext => Path.Combine(directory, fqdn + ext)).ToArray();
+    private static string[] GetPaths(string directory, string fqdn)
+    {
+        return Extensions.Select(ext => Path.Combine(directory, fqdn + ext)).ToArray();
+    }
 
     private static FileSnapshot Snapshot(string path)
     {
@@ -152,7 +173,10 @@ public sealed class CertificateExportService
             if (!File.Exists(SettingsFile)) return null;
             return JsonSerializer.Deserialize<ExportSettings>(File.ReadAllText(SettingsFile))?.LastDirectory;
         }
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static void SaveLastDirectory(string directory)
@@ -162,9 +186,22 @@ public sealed class CertificateExportService
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
             File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new ExportSettings(directory)));
         }
-        catch (IOException) { /* Export can still proceed without remembered location. */ }
-        catch (UnauthorizedAccessException) { /* Export can still proceed. */ }
+        catch (IOException)
+        {
+            /* Export can still proceed without remembered location. */
+        }
+        catch (UnauthorizedAccessException)
+        {
+            /* Export can still proceed. */
+        }
     }
+
+    public sealed record ExportTarget(
+        string Directory,
+        string Fqdn,
+        IReadOnlyDictionary<string, FileSnapshot> Snapshots);
+
+    public sealed record FileSnapshot(bool Exists, long Length, DateTime LastWriteUtc);
 
     private sealed record ExportSettings(string LastDirectory);
 }

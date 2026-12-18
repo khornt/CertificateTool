@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,16 +12,6 @@ internal static class AccountKeyProtection
     private const int SaltSize = 16;
     private const int NonceSize = 12;
     private const int TagSize = 16;
-
-    private sealed class Envelope
-    {
-        public int Version { get; set; }
-        public int Iterations { get; set; }
-        public string Salt { get; set; } = "";
-        public string Nonce { get; set; } = "";
-        public string Tag { get; set; } = "";
-        public string Ciphertext { get; set; } = "";
-    }
 
     internal static string Encrypt(string plaintext, string passphrase)
     {
@@ -59,7 +47,7 @@ internal static class AccountKeyProtection
     {
         ValidatePassphrase(passphrase);
         var envelope = JsonSerializer.Deserialize<Envelope>(json)
-            ?? throw new InvalidDataException("Invalid encrypted ACME account envelope.");
+                       ?? throw new InvalidDataException("Invalid encrypted ACME account envelope.");
         if (envelope.Version != CurrentVersion || envelope.Iterations != Iterations)
             throw new InvalidDataException("Unsupported ACME account encryption format.");
         byte[] salt, nonce, tag, ciphertext;
@@ -74,6 +62,7 @@ internal static class AccountKeyProtection
         {
             throw new InvalidDataException("Invalid ACME account encryption data.", ex);
         }
+
         if (salt.Length != SaltSize || nonce.Length != NonceSize || tag.Length != TagSize)
             throw new InvalidDataException("Invalid ACME account encryption parameters.");
         var key = Rfc2898DeriveBytes.Pbkdf2(passphrase, salt, Iterations, HashAlgorithmName.SHA256, 32);
@@ -81,12 +70,17 @@ internal static class AccountKeyProtection
         try
         {
             using var aes = new AesGcm(key, TagSize);
-            try { aes.Decrypt(nonce, ciphertext, tag, plaintext); }
+            try
+            {
+                aes.Decrypt(nonce, ciphertext, tag, plaintext);
+            }
             catch (AuthenticationTagMismatchException ex)
             {
                 throw new InvalidOperationException(
-                    "Incorrect ACME account passphrase or corrupted account file. Existing account was not replaced.", ex);
+                    "Incorrect ACME account passphrase or corrupted account file. Existing account was not replaced.",
+                    ex);
             }
+
             return Encoding.UTF8.GetString(plaintext);
         }
         finally
@@ -100,5 +94,15 @@ internal static class AccountKeyProtection
     {
         if (string.IsNullOrEmpty(passphrase) || passphrase.Length < 12)
             throw new ArgumentException("ACME account passphrase must contain at least 12 characters.");
+    }
+
+    private sealed class Envelope
+    {
+        public int Version { get; set; }
+        public int Iterations { get; set; }
+        public string Salt { get; set; } = "";
+        public string Nonce { get; set; } = "";
+        public string Tag { get; set; } = "";
+        public string Ciphertext { get; set; } = "";
     }
 }

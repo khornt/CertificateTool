@@ -49,10 +49,8 @@ public sealed class TokenValidationService
             if (!Uri.TryCreate(jwksUrl, UriKind.Absolute, out var jwksUri) ||
                 jwksUri.Scheme != Uri.UriSchemeHttps ||
                 !string.Equals(jwksUri.Authority, endpoint.Authority, StringComparison.OrdinalIgnoreCase))
-            {
                 return "JWKS URL is not HTTPS on the expected Keycloak host.";
-            }
-                
+
 
             using var keysResponse = await Http.GetAsync(jwksUri);
             keysResponse.EnsureSuccessStatusCode();

@@ -3,8 +3,8 @@ using CertTool.Services.Porkbun;
 namespace CertTool.Services;
 
 /// <summary>
-/// UI-agnostic abstraction for dialogs, file pickers and clipboard access.
-/// Implemented by the UI host.
+///     UI-agnostic abstraction for dialogs, file pickers and clipboard access.
+///     Implemented by the UI host.
 /// </summary>
 public interface IPlatformDialogs
 {

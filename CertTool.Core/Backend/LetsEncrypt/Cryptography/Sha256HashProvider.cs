@@ -1,17 +1,16 @@
 ﻿using System.Security.Cryptography;
 
-namespace LetsEncrypt.Client.Cryptography
+namespace LetsEncrypt.Client.Cryptography;
+
+public class Sha256HashProvider
 {
-    public class Sha256HashProvider
+    public static byte[] ComputeHash(byte[] data)
     {
-        public static byte[] ComputeHash(byte[] data)
+        using (var hasher = SHA256.Create())
         {
-            using (var hasher = SHA256.Create())
-            {
-                return hasher.ComputeHash(data);
-                //var hashBytes = hasher.ComputeHash(data);
-                //return BitConverter.ToString(hashBytes).Replace("-", string.Empty).ToLower();
-            }
+            return hasher.ComputeHash(data);
+            //var hashBytes = hasher.ComputeHash(data);
+            //return BitConverter.ToString(hashBytes).Replace("-", string.Empty).ToLower();
         }
     }
 }

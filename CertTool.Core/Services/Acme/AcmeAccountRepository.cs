@@ -1,13 +1,10 @@
-using System;
-using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
-using CertTool.Backend.LetsEncrypt.Cryptography;
 using CertTool.Backend.LetsEncrypt;
+using CertTool.Backend.LetsEncrypt.Cryptography;
 using CertTool.Backend.LetsEncrypt.Entities;
+using Directory = System.IO.Directory;
 
 namespace CertTool.Services.Acme;
 
@@ -18,8 +15,10 @@ public sealed class AcmeAccountRepository
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "CertTool", "Accounts");
 
-    private static string NormalizeEmail(string email) =>
-        email.Trim().ToLowerInvariant();
+    private static string NormalizeEmail(string email)
+    {
+        return email.Trim().ToLowerInvariant();
+    }
 
     // Hashing the identity avoids using an email address as a filesystem path.
     private static string FileId(string email, Uri directory)
@@ -29,8 +28,10 @@ public sealed class AcmeAccountRepository
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 
-    private string AccountPath(string email, Uri directory) =>
-        Path.Combine(AccountsDirectory, FileId(email, directory) + ".json");
+    private string AccountPath(string email, Uri directory)
+    {
+        return Path.Combine(AccountsDirectory, FileId(email, directory) + ".json");
+    }
 
     public async Task<Account?> LoadAsync(string email, Uri directory, string passphrase)
     {
@@ -41,17 +42,13 @@ public sealed class AcmeAccountRepository
         using (var document = JsonDocument.Parse(json))
         {
             if (document.RootElement.TryGetProperty("Version", out _))
-            {
                 data = JsonSerializer.Deserialize<AccountPersisted>(
-                    AccountKeyProtection.Decrypt(json, passphrase))
-                    ?? throw new InvalidDataException($"Invalid encrypted account: {path}");
-            }
+                           AccountKeyProtection.Decrypt(json, passphrase))
+                       ?? throw new InvalidDataException($"Invalid encrypted account: {path}");
             else
-            {
                 // Legacy plaintext account: encrypt in place only after validation below.
                 data = JsonSerializer.Deserialize<AccountPersisted>(json)
-                    ?? throw new InvalidDataException($"Invalid account document: {path}");
-            }
+                       ?? throw new InvalidDataException($"Invalid account document: {path}");
         }
 
         if (!string.Equals(data.AccountContactEmail, NormalizeEmail(email), StringComparison.OrdinalIgnoreCase) ||
@@ -64,7 +61,7 @@ public sealed class AcmeAccountRepository
 
         var account = new Account(new RsaKeyPair(data.PrivateKeyPem), location.AbsoluteUri)
         {
-            Contact = new System.Collections.Generic.List<string> { Constants.PREFIX_MAILTO + NormalizeEmail(email) }
+            Contact = new List<string> { Constants.PREFIX_MAILTO + NormalizeEmail(email) }
         };
         // Verified valid plaintext account: migrate to protected representation.
         // Do not remove the old data before the encrypted replacement is installed.
@@ -73,6 +70,7 @@ public sealed class AcmeAccountRepository
             if (!document.RootElement.TryGetProperty("Version", out _))
                 await SaveAsync(email, directory, account, passphrase);
         }
+
         return account;
     }
 
@@ -82,7 +80,7 @@ public sealed class AcmeAccountRepository
             !string.Equals(account.Location.Host, directory.Host, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Cannot persist account without a matching ACME account URL and key.");
 
-        System.IO.Directory.CreateDirectory(AccountsDirectory);
+        Directory.CreateDirectory(AccountsDirectory);
         var path = AccountPath(email, directory);
         var data = new AccountPersisted
         {
@@ -99,7 +97,10 @@ public sealed class AcmeAccountRepository
             await File.WriteAllTextAsync(temp, AccountKeyProtection.Encrypt(plaintext, passphrase));
             File.Move(temp, path, true);
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 
     // Previously implemented Account.SaveAsync stored two files in Output next to the executable.
@@ -113,7 +114,8 @@ public sealed class AcmeAccountRepository
         var keyFile = Path.Combine(folder, $"Account.{normalized}.Private.pem");
         if (!File.Exists(urlFile) && !File.Exists(keyFile)) return null;
         if (!File.Exists(urlFile) || !File.Exists(keyFile))
-            throw new InvalidDataException("Legacy ACME account files are incomplete; refusing to create another account.");
+            throw new InvalidDataException(
+                "Legacy ACME account files are incomplete; refusing to create another account.");
 
         var url = (await File.ReadAllTextAsync(urlFile)).Trim();
         if (!Uri.TryCreate(url, UriKind.Absolute, out var location) ||
@@ -124,7 +126,7 @@ public sealed class AcmeAccountRepository
         var key = new RsaKeyPair(await File.ReadAllTextAsync(keyFile));
         var account = new Account(key, location.AbsoluteUri)
         {
-            Contact = new System.Collections.Generic.List<string> { Constants.PREFIX_MAILTO + normalized }
+            Contact = new List<string> { Constants.PREFIX_MAILTO + normalized }
         };
         await SaveAsync(email, directory, account, passphrase);
         // Legacy private-key file is no longer needed after encrypted storage succeeds.
