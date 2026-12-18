@@ -85,13 +85,16 @@ namespace CertTool.Backend.LetsEncrypt.WebClient
 
         private async Task<CertificateChain> Download(Account account, Order order)
         {
+            var certificateUri = order.Certificate
+                ?? throw new InvalidOperationException("The ACME order has no certificate URL. Has it been finalized?");
+
             var nonce = await GetNonceAsync();
 
-            var signedData = account.Signer.Sign(null, account.Location, order.Certificate, nonce);
+            var signedData = account.Signer.Sign(null, account.Location, certificateUri, nonce);
 
             try
             {
-                var result = await PostAsync<CertificateChain>(order.Certificate, signedData);
+                var result = await PostAsync<CertificateChain>(certificateUri, signedData);
                 return result;
             }
             catch (Exception ex)

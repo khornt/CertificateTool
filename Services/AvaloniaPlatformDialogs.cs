@@ -70,8 +70,12 @@ public sealed class AvaloniaPlatformDialogs : IPlatformDialogs
         var second = new TextBox { PasswordChar = '●' };
         var error = new TextBlock { Foreground = Brushes.IndianRed };
         var show = new CheckBox { Content = "Show passphrase" };
-        show.Checked += (_, _) => { first.RevealPassword = true; second.RevealPassword = true; };
-        show.Unchecked += (_, _) => { first.RevealPassword = false; second.RevealPassword = false; };
+        show.IsCheckedChanged += (_, _) =>
+        {
+            var reveal = show.IsChecked == true;
+            first.RevealPassword = reveal;
+            second.RevealPassword = reveal;
+        };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
         var cancel = new Button { Content = "Cancel" }; var ok = new Button { Content = "Continue" };
         cancel.Click += (_, _) => dialog.Close((string?)null);

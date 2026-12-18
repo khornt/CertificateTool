@@ -9,7 +9,7 @@ namespace CertTool.Backend.LetsEncrypt.Entities
         public virtual string UnknownContent { get; set; } = string.Empty;
 
         [JsonIgnore]
-        public virtual Uri Location { get; set; }
+        public virtual Uri Location { get; set; } = null!;
 
         [JsonIgnore]
         public virtual AcmeError? Error { get; set; }

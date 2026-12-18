@@ -11,7 +11,7 @@ namespace CertTool.Backend.LetsEncrypt.Extensions
             try
             {
                 valuePtr = Marshal.SecureStringToGlobalAllocUnicode(value);
-                return Marshal.PtrToStringUni(valuePtr);
+                return Marshal.PtrToStringUni(valuePtr) ?? string.Empty;
             }
             finally
             {

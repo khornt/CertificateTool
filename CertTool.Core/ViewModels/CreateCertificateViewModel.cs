@@ -203,6 +203,7 @@ public class CreateCertificateViewModel : ViewModelBase
             Report("Requesting ACME challenge validation...");
             await _acmeService.ValidateChallengeAsync(store);
             Report("Finalizing order and retrieving certificate...");
+            if (store.Account is null || store.Order is null) throw new InvalidOperationException("ACME account or order is missing.");
             var certificate = await _acmeService.GenerateCertificateAsync(store.Account, store.Order, fqdn);
 
             Report($"Saving certificate files to: {destination.Directory}");
