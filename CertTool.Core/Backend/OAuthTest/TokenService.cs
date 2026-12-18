@@ -27,11 +27,10 @@ public class TokenService
         var jwt = new JwtSecurityToken(
             clientId,
             tokenEndpoint,
-            new[]
-            {
+            [
                 new Claim("sub", clientId),
                 new Claim("jti", Guid.NewGuid().ToString())
-            },
+            ],
             now.UtcDateTime,
             now.AddMinutes(5).UtcDateTime,
             credentials
