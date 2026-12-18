@@ -103,7 +103,7 @@ namespace CertTool.ViewModels
 
             if (string.IsNullOrEmpty(key))
             {
-                _dialogs.ShowMessage("Could not find Certificate: " + Kid);
+                _dialogs.ShowMessage($"Could not find certificate {Kid} in {CertificateStoreLookup.SearchedStores}.");
                 return;
             }
              

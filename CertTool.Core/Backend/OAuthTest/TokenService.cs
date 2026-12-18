@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using CertTool.Models.Dto.Token;
+using CertTool.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http;
 using System.Security.Claims;
@@ -94,18 +95,11 @@ namespace CertTool.Backend.OAuthTest
      private static X509SigningCredentials GetSigningCredentials(string certificateThumbprint)
      {
          // The thumbprint comes from the OAuth Token page, never from the environment.
-         using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
-         store.Open(OpenFlags.ReadOnly);
-         var signingCert = store.Certificates
-             .OfType<X509Certificate2>()
-             .FirstOrDefault(x => string.Equals(
-                 x.Thumbprint?.Replace(" ", ""),
-                 certificateThumbprint.Replace(" ", ""),
-                 StringComparison.OrdinalIgnoreCase));
+         var signingCert = CertificateStoreLookup.FindByThumbprint(certificateThumbprint);
 
          if (signingCert is null)
              throw new InvalidOperationException(
-                 $"Signing certificate {certificateThumbprint} not found in LocalMachine/My.");
+                 $"Signing certificate {certificateThumbprint} not found in {CertificateStoreLookup.SearchedStores}.");
          if (!signingCert.HasPrivateKey)
              throw new InvalidOperationException("Signing certificate has no private key.");
 
