@@ -81,7 +81,7 @@ public class AcmeBaseWebClient
             Method = HttpMethod.Head
         });
 
-        if (!response.Headers.TryGetValues(RESPONCE_HEADER_KEY_NONCE, out var values))
+        if (!response.Headers.TryGetValues(RESPONSE_HEADER_KEY_NONCE, out var values))
             throw new Exception("Retrieval of new nonce failed! Url: " + (await GetDirectoryAsync()).NewNonce);
 
         return values.FirstOrDefault() ?? throw new InvalidOperationException("Empty ACME nonce");
@@ -92,8 +92,8 @@ public class AcmeBaseWebClient
         var entity = new T();
         var error = default(AcmeError);
 
-        if (response.Headers.Contains(RESPONCE_HEADER_KEY_NONCE))
-            Nonce = response.Headers.GetValues(RESPONCE_HEADER_KEY_NONCE).FirstOrDefault();
+        if (response.Headers.Contains(RESPONSE_HEADER_KEY_NONCE))
+            Nonce = response.Headers.GetValues(RESPONSE_HEADER_KEY_NONCE).FirstOrDefault();
 
         var content = await response.Content.ReadAsStringAsync();
 
@@ -132,7 +132,7 @@ public class AcmeBaseWebClient
 
     #region Consts + Fields + Properties
 
-    private const string RESPONCE_HEADER_KEY_NONCE = "Replay-Nonce";
+    private const string RESPONSE_HEADER_KEY_NONCE = "Replay-Nonce";
     private const string MIME_TYPE_JOSE_JSON = "application/jose+json";
 
     private static readonly JsonSerializerSettings jsonSettings = JsonSettings.CreateSettings();

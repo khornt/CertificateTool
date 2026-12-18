@@ -116,7 +116,7 @@ public class PemConverterViewModel : ViewModelBase
     {
         if (!PreValidateInput()) return;
 
-        var key = _pubKeyHandler.GetPublicKeyFromSertificate(Kid);
+        var key = _pubKeyHandler.GetPublicKeyFromCertificate(Kid);
 
         if (string.IsNullOrEmpty(key))
         {
@@ -135,18 +135,25 @@ public class PemConverterViewModel : ViewModelBase
 
     private async Task ExecuteCreateJwkCommand()
     {
-        Kid = Kid.ToUpper();
-        //var response = _jwkCreator.CreateJwk(_publicKey, Kid, Algorithm);
+        try
+        {
+            Kid = Kid.ToUpper();
+            //var response = _jwkCreator.CreateJwk(_publicKey, Kid, Algorithm);
 
-        if (!string.IsNullOrEmpty(Jwk))
-        {
-            var savePath = await _dialogs.SaveFileAsync("certificate.jwk");
-            if (savePath != null && _jwkCreator.SaveToFile(Jwk, savePath))
-                _dialogs.ShowMessage("Result saved successfully!");
+            if (!string.IsNullOrEmpty(Jwk))
+            {
+                var savePath = await _dialogs.SaveFileAsync("certificate.jwk");
+                if (savePath != null && _jwkCreator.SaveToFile(Jwk, savePath))
+                    _dialogs.ShowMessage("Result saved successfully!");
+            }
+            else
+            {
+                _dialogs.ShowMessage("Failed to save Jwk to file");
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _dialogs.ShowMessage("Failed to save Jwk to file");
+            _dialogs.ShowMessage("Could not save the JWK: " + ex.Message);
         }
     }
 
@@ -171,17 +178,24 @@ public class PemConverterViewModel : ViewModelBase
 
     private async Task ExecuteSelectFileCommand()
     {
-        if (!PreValidateInput()) return;
-        var path = await _dialogs.OpenFileAsync();
-        if (path is null) return;
-        SelectedFilePath = path;
-        FileLabel = "Selected File: " + Path.GetFileName(path);
-        PublicKey = _pubKeyHandler.GetPublicKey(path);
-        var response = _jwkCreator.CreateJwk(PublicKey, Kid, Algorithm);
-        if (response.Success && response.DigDirJwkString is not null)
-            Jwk = response.DigDirJwkString;
-        else
-            _dialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
+        try
+        {
+            if (!PreValidateInput()) return;
+            var path = await _dialogs.OpenFileAsync();
+            if (path is null) return;
+            SelectedFilePath = path;
+            FileLabel = "Selected File: " + Path.GetFileName(path);
+            PublicKey = _pubKeyHandler.GetPublicKey(path);
+            var response = _jwkCreator.CreateJwk(PublicKey, Kid, Algorithm);
+            if (response.Success && response.DigDirJwkString is not null)
+                Jwk = response.DigDirJwkString;
+            else
+                _dialogs.ShowMessage(response.ErrorCode ?? "PEM conversion failed.");
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowMessage("Could not read the file: " + ex.Message);
+        }
     }
 
     private void ExecuteTestCommand()

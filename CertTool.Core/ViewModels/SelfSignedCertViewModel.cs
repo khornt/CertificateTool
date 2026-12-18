@@ -16,7 +16,7 @@ public class SelfSignedCertViewModel : ViewModelBase
 
     private string _commonName = string.Empty;
     private string _country = string.Empty;
-    private string _localilty = string.Empty;
+    private string _locality = string.Empty;
     private string _org = string.Empty;
     private string _orgUnit = string.Empty;
     private string _rootPwd = string.Empty;
@@ -39,7 +39,7 @@ public class SelfSignedCertViewModel : ViewModelBase
     {
         _navigationService = navigationService;
         _dialogs = dialogs;
-        SelfSignedCertCommand = new TaskDelegateCommand(ExecuteCreateSertificateCommand, CanExecute);
+        SelfSignedCertCommand = new TaskDelegateCommand(ExecuteCreateCertificateCommand, CanExecute);
     }
 
     public ICommand SelfSignedCertCommand { get; private set; }
@@ -176,12 +176,12 @@ public class SelfSignedCertViewModel : ViewModelBase
         }
     }
 
-    public string Localilty
+    public string Locality
     {
-        get => _localilty;
+        get => _locality;
         set
         {
-            _localilty = value;
+            _locality = value;
             OnPropertyChanged();
         }
     }
@@ -206,7 +206,7 @@ public class SelfSignedCertViewModel : ViewModelBase
         }
     }
 
-    private async Task ExecuteCreateSertificateCommand()
+    private async Task ExecuteCreateCertificateCommand()
     {
         if (!int.TryParse(ValidDays.Trim(), out var validDays) ||
             validDays < 1 || validDays > MaxValidDays)
@@ -219,7 +219,7 @@ public class SelfSignedCertViewModel : ViewModelBase
         if (pfxFilePath is null) return;
         var hostname = CommonName;
         var subject = $"CN={CommonName}, OU={OrgUnit}, O={Org}, " +
-                      $"L={Localilty}, S={State}, C={Country}";
+                      $"L={Locality}, S={State}, C={Country}";
         var rootPassword = RootPwd;
         var certPassword = CertPwd;
         var algorithm = SelectedAlgorithm;

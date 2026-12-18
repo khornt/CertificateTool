@@ -58,10 +58,10 @@ public class RsaKeyPair
             rsa.ImportParameters(Public);
 
             // Encrypt data
-            var encyptedData = rsa.Encrypt(Encoding.UTF8.GetBytes(dataToEncrypt), true);
+            var encryptedData = rsa.Encrypt(Encoding.UTF8.GetBytes(dataToEncrypt), true);
 
             // Return encrypted Base64 string
-            return Convert.ToBase64String(encyptedData);
+            return Convert.ToBase64String(encryptedData);
         }
     }
 

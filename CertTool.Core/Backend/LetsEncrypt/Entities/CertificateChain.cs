@@ -49,7 +49,8 @@ public class CertificateChain : BaseEntity
         var certificates = Content
             .Split(new[] { "-----END CERTIFICATE-----" }, StringSplitOptions.RemoveEmptyEntries)
             .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c + "-----END CERTIFICATE-----");
+            .Select(c => c + "-----END CERTIFICATE-----")
+            .ToList();
 
         return (
             certificates.First(),

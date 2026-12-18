@@ -491,7 +491,7 @@ public sealed class MainWindow : Window
             BoundText(() => vm.OrgUnit, v => vm.OrgUnit = v)), 3, 1);
 
         Place(LabeledInput("Locality",
-            BoundText(() => vm.Localilty, v => vm.Localilty = v)), 4);
+            BoundText(() => vm.Locality, v => vm.Locality = v)), 4);
         Place(LabeledInput("State",
             BoundText(() => vm.State, v => vm.State = v)), 4, 1);
 

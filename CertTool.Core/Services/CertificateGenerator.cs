@@ -180,7 +180,7 @@ public static class CertificateGenerator
 
         return selfSigned
             ? serverFiles
-            : [$"{RootCaName}Sert.pem", $"{RootCaName}.key", .. serverFiles];
+            : [$"{RootCaName}Cert.pem", $"{RootCaName}.key", .. serverFiles];
     }
 
     private static X509Certificate2 CreateRootCa(
@@ -323,7 +323,7 @@ public static class CertificateGenerator
         string password)
     {
         File.WriteAllText(
-            Path.Combine(outputDirectory, $"{RootCaName}Sert.pem"),
+            Path.Combine(outputDirectory, $"{RootCaName}Cert.pem"),
             rootCert.ExportCertificatePem());
 
         ExportEncryptedPrivateKey(

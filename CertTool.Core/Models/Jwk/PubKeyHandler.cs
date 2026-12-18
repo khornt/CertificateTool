@@ -11,7 +11,7 @@ public class PubKeyHandler
         return pubKey;
     }
 
-    public string? GetPublicKeyFromSertificate(string kid)
+    public string? GetPublicKeyFromCertificate(string kid)
     {
         // Prefer a portable certificate file when supplied; otherwise use the OS store.
         var certificatePath = Environment.GetEnvironmentVariable("CERTTOOL_CERTIFICATE_FILE");

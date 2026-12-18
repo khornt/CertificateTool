@@ -14,16 +14,16 @@ public partial class AcmeClient
         foreach (var authorizationLocation in order.Authorizations)
         {
             var authorization = await GetAuthorizationAsync(account, authorizationLocation);
-            var chalanges = authorization.Challenges.Where(i => i.Type == ChallengeType.Dns01);
+            var challenges = authorization.Challenges.Where(i => i.Type == ChallengeType.Dns01).ToList();
 
-            foreach (var chalange in chalanges)
+            foreach (var challenge in challenges)
             {
-                chalange.DnsKey = "_acme-challenge." + authorization.Identifier.Value.Replace("*.", string.Empty);
-                chalange.VerificationKey = GetChalangeKey(account, chalange.Token);
-                chalange.VerificationValue = GetChalangeDnsText(account, chalange.Token);
+                challenge.DnsKey = "_acme-challenge." + authorization.Identifier.Value.Replace("*.", string.Empty);
+                challenge.VerificationKey = GetChallengeKey(account, challenge.Token);
+                challenge.VerificationValue = GetChallengeDnsText(account, challenge.Token);
             }
 
-            result.AddRange(chalanges);
+            result.AddRange(challenges);
         }
 
         return result;
@@ -42,7 +42,7 @@ public partial class AcmeClient
         var nonce = await GetNonceAsync();
 
         var signedData = account.Signer.Sign(new { }, account.Location, challenge.Url, nonce);
-        challenge = await PostAsync<Challenge>(challenge.Url, signedData);
+        await PostAsync<Challenge>(challenge.Url, signedData);
     }
 
     // Private Methods
@@ -64,7 +64,7 @@ public partial class AcmeClient
     //    return await PostAsync<Authorization>(location, signedData);
     //}
 
-    private string GetChalangeKey(Account account, string token)
+    private string GetChallengeKey(Account account, string token)
     {
         var jwkJson = JsonConvert.SerializeObject(account.Key.Jwk, Formatting.None, _jsonSettings);
         var jwkBytes = Encoding.UTF8.GetBytes(jwkJson);
@@ -73,9 +73,9 @@ public partial class AcmeClient
         return $"{token}.{jwkThumbprintEncoded}";
     }
 
-    private string GetChalangeDnsText(Account account, string token)
+    private string GetChallengeDnsText(Account account, string token)
     {
-        var key = GetChalangeKey(account, token);
+        var key = GetChallengeKey(account, token);
         var hashed = Sha256HashProvider.ComputeHash(Encoding.UTF8.GetBytes(key));
         return JwsConvert.ToBase64String(hashed);
     }
