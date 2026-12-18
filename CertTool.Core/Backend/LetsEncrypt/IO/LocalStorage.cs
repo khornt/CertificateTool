@@ -93,7 +93,7 @@ namespace CertTool.Backend.LetsEncrypt.IO
         {
             var fullPath = Path.GetFullPath(path);
             var dir = Path.GetDirectoryName(fullPath);
-            if (!Directory.Exists(dir))
+            if (dir is not null && !Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
             }
@@ -117,7 +117,7 @@ namespace CertTool.Backend.LetsEncrypt.IO
 
             if (!Directory.Exists(directoryPath))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(directoryPath));
+                Directory.CreateDirectory(directoryPath);
             }
 
             return directoryPath;

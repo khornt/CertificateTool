@@ -155,7 +155,10 @@ namespace CertTool.Backend.LetsEncrypt.WebClient
 
             
 
-            entity.Location = response.Headers.Location;
+            if (response.Headers.Location is { } location)
+            {
+                entity.Location = location;
+            }
             entity.Error = error;
 
             if (entity.Error != null)

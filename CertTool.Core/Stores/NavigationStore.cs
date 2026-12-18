@@ -5,8 +5,8 @@ namespace CertTool.Stores
 {
     public class NavigationStore
     {
-        private ViewModelBase _currentViewModel;
-        public ViewModelBase CurrentViewModel
+        private ViewModelBase? _currentViewModel;
+        public ViewModelBase? CurrentViewModel
         {
             get => _currentViewModel;
             set
@@ -17,7 +17,7 @@ namespace CertTool.Stores
             }
         }
 
-        public event Action CurrentViewModelChanged;
+        public event Action? CurrentViewModelChanged;
 
         private void OnCurrentViewModelChanged()
         {

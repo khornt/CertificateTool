@@ -48,7 +48,7 @@ namespace CertTool.Commands
                 IsExecuting = true;
                 this.RaiseCanExecuteChanged();
 
-                await _task(parameter is T p ? p : default);
+                await _task(parameter is T p ? p : default!);
 
             }
             finally

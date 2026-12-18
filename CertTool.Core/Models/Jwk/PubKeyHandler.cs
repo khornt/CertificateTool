@@ -1,6 +1,6 @@
 using System.IO;
 using System.Security.Cryptography.X509Certificates;
-using CertTool.Models.Jwk;
+using CertTool.Services;
 
 
 namespace CertTool.Models.Jwk
@@ -24,17 +24,8 @@ namespace CertTool.Models.Jwk
                 using var rsa = imported.GetRSAPublicKey();
                 return rsa?.ExportRSAPublicKeyPem();
             }
-            X509Certificate2 cert;
-            
-            using (var certificateStore = new X509Store(StoreLocation.LocalMachine))
-            {                                               
-                certificateStore.Open(OpenFlags.ReadOnly);
-                var certificate = certificateStore.Certificates.OfType<X509Certificate2>().FirstOrDefault(x => x.Thumbprint != null && string.Equals(x.Thumbprint, kid, StringComparison.CurrentCultureIgnoreCase));
-
-                if (certificate == null ) return null;
-
-                cert = certificate;
-            }
+            var cert = CertificateStoreLookup.FindByThumbprint(kid);
+            if (cert is null) return null;
                        
 
             try

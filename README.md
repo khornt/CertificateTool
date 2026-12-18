@@ -44,6 +44,7 @@ Self-contained publish (run each on its target OS):
 - **Porkbun API keys**: entered on the Let's Encrypt tab. The keys are checked with Porkbun before an order is created. With "Remember keys" ticked they are saved encrypted with your ACME passphrase in `porkbun-credentials.json` in the app-data folder (`~/.config/CertTool` on Linux, `%APPDATA%\CertTool` on Windows). "Forget saved keys" deletes that file.
 - **ACME contact email and domain**: entered in the UI.
 - **`CERTTOOL_CERTIFICATE_FILE`** (optional): path to a certificate file for PEM → JWK lookup instead of the OS store.
+- **Certificate store** (PEM → JWK and OAuth Token, looked up by thumbprint): on Windows `LocalMachine\My`, then `CurrentUser\My`. On Linux only the .NET `CurrentUser/My` store (`~/.dotnet/corefx/cryptography/x509stores/my/`) is used, because .NET cannot open `LocalMachine/My` there.
 
 ## Security notes
 
